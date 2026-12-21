@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { StacksState } from "../app.ts";
 import { ASCII, NERD, strWidth } from "../text.ts";
-import { buildRows, clampSel, handleKey, initialView, type Key, MAX_COLS, parseKeys, render, scrollToSelection, selectable, stripAnsi, type View } from "../view.ts";
+import { buildRows, clampSel, handleKey, initialView, type Key, parseKeys, render, scrollToSelection, selectable, stripAnsi, type View } from "../view.ts";
 import { c, pane, rec, world } from "./world.ts";
 import { appendUsage, statePaths } from "../format.ts";
 import { refreshCache } from "../docker.ts";
@@ -38,13 +38,22 @@ test("opens with the first orphan selected; header carries the number that matte
   assert.equal(f.at(-1), " s stop  d down  x keep  S X all  ? keys");
 });
 
-test("every frame fits: exact height, no line wider than the panel, for 34 to 80 columns and all icon sets", () => {
-  for (const icons of [undefined, NERD, ASCII]) for (const cols of [34, 42, 60, 80, 120]) for (const rows of [6, 20, 40]) {
+test("wide panels: the rule and the selection block reach the right edge", () => {
+  for (const cols of [120, 160]) {
+    const l = render(initialView(doc()), cols, 40).map((x) => stripAnsi(x).replace(/\u00a0/g, " "));
+    assert.ok(l.includes("─".repeat(cols)), `${cols}: the rule spans the panel`);
+    const sel = l.filter((x) => x.startsWith("▌"));
+    assert.ok(sel.length && sel.every((x) => strWidth(x) === cols), `${cols}: ${sel.join("\n")}`);
+  }
+});
+
+test("every frame fits: exact height, no line wider than the panel, for 34 to 160 columns and all icon sets", () => {
+  for (const icons of [undefined, NERD, ASCII]) for (const cols of [34, 42, 60, 80, 120, 160]) for (const rows of [6, 20, 40]) {
     let v = initialView(doc(), icons ? { icons } : {});
     for (const k of ["", "j", "j", "j", " ", "G"]) v = k ? handleKey(v, ch(k), cols, rows).view : v;
     const f = render(v, cols, rows);
     assert.equal(f.length, rows, `${cols}x${rows}`);
-    for (const l of f) assert.ok(strWidth(stripAnsi(l)) <= Math.min(cols, 80), `${cols}: "${stripAnsi(l)}"`);
+    for (const l of f) assert.ok(strWidth(stripAnsi(l)) <= cols, `${cols}: "${stripAnsi(l)}"`);
   }
 });
 
@@ -230,12 +239,12 @@ test("no line is wider than the screen, down to 16x4, in every state", () => {
     { ...initialView(d), message: { text: "that stack is gone, and this message is long enough to clip", error: true } },
     ...["item:invoicing-e2e", "item:doubledxmlid", "item:billing-perf", "section:stopped"].map((sel) => initialView(d, { sel, folds: { kept: false, unattributed: false, stopped: false } })),
   ];
-  for (const w of [16, 18, 20, 24, 28, 33, 34, 40, 42, 60, 80, 120]) for (const h of [4, 5, 6, 7, 9, 12, 13, 20, 40]) for (const v0 of views) {
+  for (const w of [16, 18, 20, 24, 28, 33, 34, 40, 42, 60, 80, 120, 160]) for (const h of [4, 5, 6, 7, 9, 12, 13, 20, 40]) for (const v0 of views) {
     const v = scrollToSelection(v0, w, h);
     const l = render(v, w, h).map(stripAnsi);
     assert.equal(l.length, h, `${w}x${h}`);
     assert.match(l[0], /^ stacks/, `${w}x${h}: title`);
-    for (const x of l) assert.ok(strWidth(x) <= Math.min(w, MAX_COLS), `${w}x${h}: "${x}"`);
+    for (const x of l) assert.ok(strWidth(x) <= w, `${w}x${h}: "${x}"`);
     // the selected row stays in view
     if (!v.help && v.sel.startsWith("item:")) assert.ok(l.some((x) => x.startsWith(stripAnsi(v.icons.bar))), `${w}x${h} ${v.sel}: selection out of view\n${l.join("\n")}`);
   }

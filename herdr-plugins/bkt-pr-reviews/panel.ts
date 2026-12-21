@@ -27,7 +27,7 @@ import {
 } from "./reviews.ts";
 import { ICON_SETS } from "./text.ts";
 import {
-  clampSelection, type Effect, firstPr, handleKey, initialState, parseKeys, render, scrollToSelection, type State, stripAnsi,
+  animated, clampSelection, type Effect, firstPr, handleKey, initialState, parseKeys, render, scrollToSelection, type State, stripAnsi,
 } from "./view.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -48,7 +48,7 @@ const log = (s: string) => {
 };
 
 if (args.includes("--toggle")) {
-  toggle({ stateDir: panelDir, width: cfg.width, pluginId: process.env.HERDR_PLUGIN_ID || "bkt-pr-reviews", log })
+  toggle({ stateDir: panelDir, width: cfg.width, widthPercent: cfg.widthPercent, pluginId: process.env.HERDR_PLUGIN_ID || "bkt-pr-reviews", log })
     .then(() => process.exit(0))
     .catch((e) => { log(`toggle failed: ${e.stack ?? e}`); console.error(`bkt-pr-reviews.toggle: ${e.message}`); process.exit(1); });
 } else main();
@@ -231,4 +231,6 @@ function main() {
   // agent states come from herdr, not from files: poll them; also keeps "polled 3min ago" current
   timers.push(setInterval(() => { reload(); refreshAgents().catch(() => {}).finally(draw); }, 3000));
   timers.push(setInterval(() => viewHeartbeat(dataDir), 60_000));
+  // running reviews spin and count their seconds; nothing is drawn when nothing runs
+  timers.push(setInterval(() => { if (state.help || !animated(state)) return; state = { ...state, tick: (state.tick ?? 0) + 1, now: nowMs() }; draw(); }, 150));
 }

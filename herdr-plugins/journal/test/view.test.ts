@@ -7,7 +7,7 @@ import { emptyNote, type Scope } from "../format.ts";
 import { readActivity, recomputeTotal, unaccountedGaps } from "../model.ts";
 import { ASCII, ICON_SETS, markerWidth, NERD, strWidth, UNICODE } from "../text.ts";
 import {
-  buildRows, gutterOf, handleKey, HELP, hints, initialState, inline, MAX_COLS, parseKeys, rangeSummary, relDay, render, scrollToSelection, selectable,
+  buildRows, gutterOf, handleKey, HELP, hints, initialState, inline, parseKeys, rangeSummary, relDay, render, scrollToSelection, selectable,
   type State, stripAnsi,
 } from "../view.ts";
 
@@ -366,11 +366,13 @@ test("ascii set: only printable ascii on screen", () => {
   assert.ok(markerWidth(ASCII) === 3);
 });
 
-test("beyond 80 columns the content stays an 80-column block on the left", () => {
-  for (const w of [81, 120, 200]) {
-    const f = render(real({ focus: "note" }), w, 40);
-    for (const x of f.lines) assert.ok(strWidth(stripAnsi(x)) <= MAX_COLS, `${w}: ${x}`);
-    assert.deepEqual(f.lines, render(real({ focus: "note" }), MAX_COLS, 40).lines);
+test("beyond 80 columns the content uses the full width of the pane", () => {
+  for (const w of [81, 120, 160, 200]) for (const s of [real({ focus: "note" }), real({ input: "x ".repeat(200), cursor: 400 })]) {
+    const l = render(s, w, 40).lines.map((x) => stripAnsi(x).replace(/\u00a0/g, " "));
+    for (const x of l) assert.ok(strWidth(x) <= w, `${w}: ${x}`);
+    assert.ok(l.includes("─".repeat(w)), `${w}: the rule spans the pane`);
+    if (s.focus === "note") assert.equal(strWidth(l.find((x) => x.startsWith("▌"))!), w, `${w}: the selection block reaches the edge`);
+    else assert.ok(l.some((x) => strWidth(x.trimEnd()) > 80), `${w}: the input wraps at the pane width`);
   }
 });
 

@@ -13,6 +13,10 @@ min_herdr_version = "0.9.1"
 platforms = ["linux", "macos"]
 description = "Right side panel with the Bitbucket PRs that need you; queue review sessions and open their reports."
 
+# Builds the native toggle when cargo is there. Never fails: without it the toggle runs in Node.
+[[build]]
+command = ["sh", "../panel-toggle/build.sh"]
+
 # One-shot at herdr server start: a detached poller, unless a live one holds the lock. The panel also starts
 # it when it opens and none is running.
 [[startup]]
@@ -23,13 +27,16 @@ id = "toggle"
 title = "PR reviews: toggle the panel"
 # No panel in this tab: open it right of the tab and focus it. Open but not focused: focus it.
 # Focused: close it and go back to the pane you came from.
-command = ["node", "panel.ts", "--toggle"]
+# toggle.sh runs the native toggle (../panel-toggle) when it has been built, else `node panel.ts --toggle`:
+# the same steps, but Node needs about 0.1 s to start first.
+command = ["sh", "toggle.sh"]
 
 [[panes]]
 id = "panel"
 title = "pr reviews"
 placement = "split"
-command = ["node", "panel.ts"]
+# `--import ./cache.ts` turns on Node's compile cache before panel.ts loads: about 0.1 s less per start.
+command = ["node", "--import", "./cache.ts", "panel.ts"]
 
 # Keys are bound in the user's herdr config, not here:
 #   [[keys.command]]

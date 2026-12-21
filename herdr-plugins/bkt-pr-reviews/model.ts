@@ -32,7 +32,8 @@ export function itemsOf(d: Pick<Data, "cache">, section: Section): PrEntry[] {
 
 /** Session status, except that a finished report older than what made the PR need me again counts as new. */
 export function rowStatus(d: Data, key: string): { status: Status; detail?: string; outdated?: boolean } {
-  const st = statusOf(d.reviews[key], d.agents[key]);
+  // no answer from the host yet (panel just opened, session just started) is "unknown", not "gone"
+  const st = statusOf(d.reviews[key], key in d.agents ? d.agents[key] : "unknown");
   const since = d.cache.prs[key]?.need?.since;
   const at = d.reviews[key]?.report?.at;
   if ((st.status === "ready" || st.status === "posted") && since && at && at < since)

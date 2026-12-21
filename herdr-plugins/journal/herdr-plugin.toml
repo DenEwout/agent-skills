@@ -10,19 +10,26 @@ min_herdr_version = "0.9.1"
 platforms = ["linux", "macos"]
 description = "Right side panel with today's daily note: confirm estimated time, fill gaps, check off todos, log through /journal."
 
+# Builds the native toggle when cargo is there. Never fails: without it the toggle runs in Node.
+[[build]]
+command = ["sh", "../panel-toggle/build.sh"]
+
 [[actions]]
 id = "toggle"
 title = "Journal: toggle the panel"
 # No panel in this tab: open it on the right edge (below another plugin's panel if one is open) and focus
 # its input. Open but not focused: focus it. Focused: close it and go back to the pane you came from.
 # Needs a `node` of 23.6 or newer on the herdr server's PATH (it runs TypeScript directly).
-command = ["node", "journal.ts", "--toggle"]
+# toggle.sh runs the native toggle (../panel-toggle) when it has been built, else `node journal.ts --toggle`:
+# the same steps, but Node needs about 0.1 s to start first.
+command = ["sh", "toggle.sh"]
 
 [[panes]]
 id = "panel"
 title = "journal"
 placement = "split"
-command = ["node", "journal.ts"]
+# `--import ./cache.ts` turns on Node's compile cache before journal.ts loads: about 0.1 s less per start.
+command = ["node", "--import", "./cache.ts", "journal.ts"]
 
 # Keys are bound in the user's herdr config, not here:
 #   [[keys.command]]

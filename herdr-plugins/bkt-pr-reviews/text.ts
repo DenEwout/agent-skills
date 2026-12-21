@@ -96,13 +96,14 @@ export interface Icons {
   review: string; mention: string; mine: string; // section icons
   new: string; queued: string; running: string; ready: string; waiting: string; failed: string; posted: string;
   rereview: string; ok: string; back: string;
-  bar: string; rule: string; sep: string; to: string; more: string; // frame: selection bar, header rule, separator, branch arrow, "more"
+  spin: string; // frames of the running marker, one character each
+  bar: string; rule: string; divider: string; sep: string; to: string; more: string; // frame: selection bar, header rule, separator, branch arrow, "more"
 }
 export const UNICODE: Icons = {
   open: "▾", closed: "▸", review: "⚑", mention: "@", mine: "⑂",
   new: "☐", queued: "◦", running: "⟳", ready: "✓", waiting: "◆", failed: "✗", posted: "☑",
-  rereview: "↻", ok: "✓", back: "◂",
-  bar: "▌", rule: "─", sep: "·", to: "→", more: "↓",
+  rereview: "↻", ok: "✓", back: "◂", spin: "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏",
+  bar: "▌", rule: "─", divider: "┄", sep: "·", to: "→", more: "↓",
 };
 // Nerd Font (v3) glyphs, Private Use Area: one column wide in a patched font.
 export const NERD: Icons = {
@@ -115,8 +116,8 @@ export const NERD: Icons = {
 export const ASCII: Icons = {
   open: "v", closed: ">", review: "R", mention: "@", mine: "Y",
   new: "[ ]", queued: "o", running: "...", ready: "ok", waiting: "?", failed: "!", posted: "[x]",
-  rereview: "r", ok: "ok", back: "<",
-  bar: "|", rule: "-", sep: "-", to: "->", more: "+",
+  rereview: "r", ok: "ok", back: "<", spin: "|/-\\",
+  bar: "|", rule: "-", divider: ".", sep: "-", to: "->", more: "+",
 };
 export const ICON_SETS = { unicode: UNICODE, nerd: NERD, ascii: ASCII } as const;
 export type IconSet = keyof typeof ICON_SETS;

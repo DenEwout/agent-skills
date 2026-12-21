@@ -66,6 +66,8 @@ herdr facts worth knowing:
   below it (split down), not beside it. herdr 0.9.1 doesn't tell which plugin owns a pane, so every panel
   registers itself in `~/.local/state/herdr-panels/<tab id>.json`. The format and rules are at the top of
   `herdr-plugins/journal/herdr.ts`; copy that file as is.
+- The toggle action runs `sh toggle.sh`: the native toggle in `herdr-plugins/panel-toggle/` when it has been
+  built, else `toggle()` in `herdr.ts`. Both must do the same; `panel-toggle/test/parity.test.ts` checks it.
 - `toggle` is the only action that opens or focuses anything. A plugin may have more actions for background
   state (`pause`, `resume`, `refresh`); they change state and notify, nothing else.
 - A popup is allowed only where I chose one for that plugin: a list you open, act on and close. In a popup
@@ -88,7 +90,7 @@ pane, or attach from a phone.
 | 6 rows or fewer | No footer either. Keys still work; `?` still lists them. |
 | 34 columns or more | Normal wording, two columns of indent per nesting level. |
 | under 34 columns | Shorter wording, one column of indent per level, help with the key above its text. |
-| over 80 columns | Content stays in a column of 80 on the left. |
+| over 80 columns | Content uses the full width: rules, the selection block and right-aligned text reach the right edge; body text wraps at the pane width. |
 
 - Header, placeholder and hints never wrap. Give each a list of wordings from long to short and show the
   first that fits; clip only the shortest. Body text wraps.
@@ -155,6 +157,13 @@ Rows:
 - Only the terminal's 16 ANSI colours and the default foreground and background, so the panel follows the
   herdr theme. No 256-colour or RGB values.
 - One accent colour: cyan. Used for the selection bar, links and the prompt. Red only for failures.
+- Status colours, where a row has a status: cyan while it runs, yellow when it waits (queued, or it asks
+  something), green when it is done, red when it failed. The colour is on the marker and the status word;
+  the rest of the line stays plain.
+- Animation only for work in progress: a one-character spinner as the row's marker (and elapsed seconds
+  next to the status). Nothing moves when nothing runs, and no row flashes.
+- Never show a failure for something that isn't known yet: a state that hasn't been fetched is drawn as its
+  last known one, not as an error.
 - Selection: cyan `▌` in the gutter plus reverse video on the row. Same for every row type.
 - Dim = not yours yet or not certain (estimated, pending, stale). Normal = confirmed. `~` prefixes an
   estimated value.

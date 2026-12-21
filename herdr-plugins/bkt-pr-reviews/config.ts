@@ -21,6 +21,7 @@ export interface Config {
   effort: string;
   icons: "unicode" | "nerd" | "ascii";
   width: number;
+  widthPercent?: number; // `width = "33%"`: a share of the tab, wins over width
 }
 
 export const expand = (p: string) => (p === "~" || p.startsWith("~/") ? join(homedir(), p.slice(1)) : p);
@@ -36,7 +37,7 @@ export function defaults(): Config {
 
 const NUMBERS: Record<string, [keyof Config, number, number]> = {
   poll_minutes: ["pollMinutes", 1, 240], sweep_minutes: ["sweepMinutes", 10, 1440], sweep_days: ["sweepDays", 1, 365],
-  stale_days: ["staleDays", 1, 365], max_parallel_reviews: ["maxParallelReviews", 1, 8], call_budget: ["callBudget", 20, 500],
+  stale_days: ["staleDays", 1, 365], max_parallel_reviews: ["maxParallelReviews", 1, 16], call_budget: ["callBudget", 20, 500],
   width: ["width", 34, 60], idle_minutes: ["idleMinutes", 5, 1440],
 };
 const STRINGS: Record<string, keyof Config> = {
@@ -55,6 +56,8 @@ export function parseConfig(src: string): { config: Config; warnings: string[] }
     const m = line.match(/^([a-z_]+)\s*=\s*(.+)$/);
     if (!m) { warnings.push(`config: can't read "${line}"`); continue; }
     const v = m[2].trim().replace(/^"(.*)"$/, "$1");
+    if (m[1] === "width" && /^([1-8]\d)%$/.test(v)) { config.widthPercent = +v.slice(0, -1); continue; }
+    if (m[1] === "width") delete config.widthPercent;
     const num = NUMBERS[m[1]];
     if (num) {
       if (/^\d+$/.test(v) && +v >= num[1] && +v <= num[2]) (config as any)[num[0]] = +v;

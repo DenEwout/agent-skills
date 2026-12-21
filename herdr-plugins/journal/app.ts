@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { activityPath, CONFIG_PATH, dayOf, expand, loadScopes, notePath, type Scope, scopeForCwd } from "./format.ts";
 import {
-  adjustEntry, checkTodo, confirmDay, confirmEntry, type EditResult, forgetRun, loadCollapsed, loadRuns, readActivity,
+  adjustEntry, checkTodo, confirmDay, confirmEntry, type EditResult, forgetRun, loadCollapsed, loadPicked, loadRuns, readActivity,
   type Run, scanTodos, startRun, unaccountedGaps, writeIfUnchanged,
 } from "./model.ts";
 import { ICON_SETS, type IconSet, loadConfig } from "./text.ts";
@@ -30,7 +30,7 @@ export function pathsOf(env = process.env) {
   const id = env.HERDR_PLUGIN_ID || "journal";
   const stateDir = env.HERDR_PLUGIN_STATE_DIR || join(env.XDG_STATE_HOME || join(home, ".local", "state"), "herdr", "plugins", id);
   const configDir = env.HERDR_PLUGIN_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(home, ".config"), "herdr", "plugins", "config", id);
-  return { stateDir, configDir, runsDir: join(stateDir, "runs"), collapsedPath: join(stateDir, "collapsed.json") };
+  return { stateDir, configDir, runsDir: join(stateDir, "runs"), collapsedPath: join(stateDir, "collapsed.json"), pickedPath: join(stateDir, "picked.json") };
 }
 export type Paths = ReturnType<typeof pathsOf>;
 
@@ -64,6 +64,8 @@ export function openState(o: OpenOptions): { state: State; warnings: string[] } 
   const today = dayOf(new Date(nowMs()));
   let scope = o.scope ? scopes.find((s) => s.scope === o.scope) : scopeForCwd(cwd, scopes);
   if (o.scope && !scope) warnings.push(`unknown scope: ${o.scope}`);
+  // a folder outside every scope: the scope picked there last time (a scope since removed asks again)
+  if (!o.scope && !scope) { const id = loadPicked(o.paths.pickedPath, cwd); scope = scopes.find((s) => s.scope === id); }
   let state = initialState({
     cwd, today, day: o.day ?? today, scopes, scopesError, scope, now: nowMs(), icons: ICON_SETS[o.icons ?? config.icons],
   });

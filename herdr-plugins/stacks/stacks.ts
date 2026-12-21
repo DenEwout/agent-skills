@@ -42,7 +42,7 @@ else if (args[0] === "--job") {
   if (host !== "herdr") { console.error("stacks.toggle: only inside the herdr TUI; run `node stacks.ts` elsewhere"); process.exit(1); }
   const { config } = loadConfig(paths.configDir);
   try {
-    await (await herdr()).toggle({ stateDir: paths.stateDir, width: config.width, pluginId: process.env.HERDR_PLUGIN_ID || "stacks", log });
+    await (await herdr()).toggle({ stateDir: paths.stateDir, width: config.width, widthPercent: config.widthPercent, pluginId: process.env.HERDR_PLUGIN_ID || "stacks", log });
   } catch (e) {
     log(`toggle failed: ${(e as Error).stack ?? e}`);
     console.error(`stacks.toggle: ${(e as Error).message}`);

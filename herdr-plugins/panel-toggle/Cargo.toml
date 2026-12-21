@@ -1,0 +1,15 @@
+[package]
+name = "panel-toggle"
+version = "0.1.0"
+edition = "2021"
+description = "The <plugin>.toggle action of my herdr side panels, native: open, focus or close the panel."
+publish = false
+
+# No dependencies on purpose: it builds offline in a few seconds when a plugin is installed.
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

@@ -83,7 +83,8 @@ Scopes come from `~/.config/auto-journal/scopes.json`, the same file the journal
 ```
 
 The panel picks the scope whose code dir contains the workspace's cwd. If none matches it lists the scopes
-and you pick one with its number.
+and you pick one with its number. The pick is remembered per folder (`picked.json` in the plugin's state
+dir), so reopening the panel there doesn't ask again; remove the folder's line to pick anew.
 
 ## Config
 
@@ -94,7 +95,7 @@ and `~/.local/state/herdr/plugins/journal/` (`XDG_CONFIG_HOME` and `XDG_STATE_HO
 
 ```toml
 icons = "ascii"  # "unicode" (default, any font), "nerd" (needs a Nerd Font) or "ascii" (any terminal)
-width = 42       # panel width in herdr, border included; 30 to 120
+width = 42       # panel width in herdr, border included; 30 to 120 columns, or a share of the tab: "33%"
 ```
 
 The `ascii` set uses `v` `>` for folds, `[ ]` `[x]` for tasks, `*` bullets, `~` estimates, `#` gaps, `...`
@@ -107,7 +108,7 @@ The view only uses what any terminal has: the alternate screen, bracketed paste,
 and SS3 keys (both forms of the arrows and home/end; `0x7f` and `0x08` both erase). No mouse, no kitty
 keyboard protocol. It adapts to the size it gets (a dragged split, a zoomed pane, a phone): up to 12 rows the header is one
 line and the rule goes, up to 6 rows the footer goes too; under 34 columns it uses shorter wording and less
-indent; wider than 80 it keeps its content in an 80-column block on the left. Running input lines collapse
+indent; on wider panes the content uses the full width. Running input lines collapse
 into one count when they don't fit and a long input shows the lines around the cursor. In a herdr tab
 narrower than the panel plus 40 columns, the panel opens zoomed over the tab; `esc` unzooms and goes back. A resize redraws from a clean screen. Every way
 out restores the screen and cursor: `q`, `ctrl+c`, SIGTERM, SIGHUP (a closing terminal), the terminal

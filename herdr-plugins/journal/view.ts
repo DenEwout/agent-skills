@@ -30,8 +30,6 @@ export interface State {
   canBack: boolean; // the host can move focus back (herdr TUI panel); elsewhere esc does nothing
   now: number;
 }
-/** Content never gets wider than this; beyond it the view stays a left-aligned column. */
-export const MAX_COLS = 80;
 // Responsive breakpoints (herdr-plugins/UI.md, Sizes). The view asks its own size, never the host's.
 /** Up to this many rows the header is one line and the rule is dropped. */
 export const SHORT_ROWS = 12;
@@ -501,13 +499,11 @@ function top(s: State, cols: number, rows = Infinity): { lines: string[]; cursor
 }
 
 export function bodyHeight(s: State, cols: number, rows: number) {
-  cols = Math.min(cols, MAX_COLS);
   return Math.max(1, rows - top(s, cols, rows).lines.length - footerRows(rows));
 }
 
 /** Keeps the selected row inside the viewport. */
 export function scrollToSelection(s: State, cols: number, rows: number): State {
-  cols = Math.min(cols, MAX_COLS);
   const all = buildRows(s);
   const target = all.filter(selectable)[s.sel];
   if (!target) return s;
@@ -528,9 +524,8 @@ export function scrollToSelection(s: State, cols: number, rows: number): State {
   return { ...s, scroll: Math.max(0, scroll) };
 }
 
-/** Draws the frame. Wider than MAX_COLS, the content stays an 80-column block on the left. */
+/** Draws the frame, using the full width of the pane. */
 export function render(s: State, cols: number, rows: number): Frame {
-  cols = Math.min(cols, MAX_COLS);
   const t = top(s, cols, rows);
   const out = [...t.lines];
   const h = Math.max(1, rows - out.length - footerRows(rows));
@@ -627,7 +622,7 @@ export function handleKey(s: State, k: Key, cols = 42, rows = 40): { state: Stat
     const down = k.name === "down" || k.name === "pagedown" || (k.name === "char" && k.ch === "j");
     const up = k.name === "up" || k.name === "pageup" || (k.name === "char" && k.ch === "k");
     if (!down && !up) return { state: { ...s, help: false, helpScroll: 0 } };
-    const h = bodyHeight(s, cols, rows), n = helpLines(Math.min(cols, MAX_COLS)).length;
+    const h = bodyHeight(s, cols, rows), n = helpLines(cols).length;
     const page = k.name === "pageup" || k.name === "pagedown" ? Math.max(1, h - 1) : 1;
     return { state: { ...s, helpScroll: Math.max(0, Math.min(Math.max(0, n - h), (s.helpScroll ?? 0) + (down ? page : -page))) } };
   }

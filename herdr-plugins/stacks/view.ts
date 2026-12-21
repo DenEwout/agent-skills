@@ -17,7 +17,6 @@ export interface View {
   canBack: boolean; // in a herdr panel esc goes back to the previous pane; elsewhere it does nothing
   now: number;
 }
-export const MAX_COLS = 80;
 // Responsive breakpoints (herdr-plugins/UI.md, Sizes). The view draws for its own size, never the host's.
 /** Up to this many rows the header is one line, the rule goes, and sections lose their blank separators. */
 export const SHORT_ROWS = 12;
@@ -234,12 +233,11 @@ function helpLines(cols: number): string[] {
 }
 
 export function bodyHeight(v: View, cols: number, rows: number) {
-  return Math.max(1, rows - top(v, Math.min(cols, MAX_COLS), rows).length - footerRows(rows));
+  return Math.max(1, rows - top(v, cols, rows).length - footerRows(rows));
 }
 
 /** Keeps the selected row, with its detail lines, inside the viewport. */
 export function scrollToSelection(v: View, cols: number, rows: number): View {
-  cols = Math.min(cols, MAX_COLS);
   const all = buildRows(v, rows);
   const k = all.findIndex((r) => r.key === v.sel);
   if (k < 0) return v;
@@ -255,7 +253,6 @@ export function scrollToSelection(v: View, cols: number, rows: number): View {
 }
 
 export function render(v: View, cols: number, rows: number): string[] {
-  cols = Math.min(cols, MAX_COLS);
   const out = top(v, cols, rows);
   const h = Math.max(1, rows - out.length - footerRows(rows));
   const all = buildRows(v, rows);
@@ -325,7 +322,7 @@ export function handleKey(v: View, k: Key, cols = 42, rows = 40): { view: View; 
     const down = k.name === "down" || k.name === "pagedown" || (k.name === "char" && k.ch === "j");
     const up = k.name === "up" || k.name === "pageup" || (k.name === "char" && k.ch === "k");
     if (!down && !up) return { view: { ...v, help: false, helpScroll: 0 } };
-    const h = bodyHeight(v, cols, rows), n = helpLines(Math.min(cols, MAX_COLS)).length;
+    const h = bodyHeight(v, cols, rows), n = helpLines(cols).length;
     const page = k.name === "pageup" || k.name === "pagedown" ? Math.max(1, h - 1) : 1;
     return { view: { ...v, helpScroll: Math.max(0, Math.min(Math.max(0, n - h), (v.helpScroll ?? 0) + (down ? page : -page))) } };
   }

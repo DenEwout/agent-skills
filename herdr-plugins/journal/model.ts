@@ -271,6 +271,20 @@ export function forgetRun(runsDir: string, id: string) {
   for (const ext of [".json", ".log", ".exit"]) rmSync(join(runsDir, id + ext), { force: true });
 }
 
+// ── picked scope, per folder ────────────────────────────────────────────────────────────────────
+// A folder outside every scope's code dirs asks which scope to show. The answer is kept, so closing and
+// reopening the panel there doesn't ask again. { [cwd]: scope id }
+export function loadPicked(path: string, cwd: string): string | undefined {
+  try { const v = JSON.parse(readFileSync(path, "utf8"))[cwd]; return typeof v === "string" ? v : undefined; } catch { return undefined; }
+}
+export function savePicked(path: string, cwd: string, scope: string) {
+  let all: Record<string, string> = {};
+  try { all = JSON.parse(readFileSync(path, "utf8")); } catch { /* first save */ }
+  all[cwd] = scope;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(all, null, 2));
+}
+
 // ── collapse state, per scope ───────────────────────────────────────────────────────────────────
 export function loadCollapsed(path: string, scope: string): Set<string> {
   try { return new Set(JSON.parse(readFileSync(path, "utf8"))[scope] ?? []); } catch { return new Set(); }

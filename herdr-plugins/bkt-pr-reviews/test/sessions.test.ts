@@ -28,7 +28,8 @@ test("herdr: workspace reused, tab, agent.start with argv, prompt; status, focus
   const h = hostFor("herdr", { herdrCall });
   const { ref, promptSent } = await h.start({ ...opts, env: { K: "v" } });
   assert.equal(promptSent, true);
-  assert.deepEqual(calls.map(([m]) => m), ["workspace.list", "tab.create", "agent.start", "agent.prompt"]);
+  assert.deepEqual(calls.map(([m]) => m), ["agent.get", "workspace.list", "tab.create", "agent.start", "agent.prompt"]);
+  calls.shift();
   assert.deepEqual(calls[1][1], { workspace_id: "w2", cwd: "/w t", label: "api#1", focus: false, env: { K: "v" } });
   assert.deepEqual(calls[2][1], { name: "pr-api-1", kind: "claude", pane_id: "w2:p7", args: ["--model", "opus"], timeout_ms: 60000 });
   assert.equal(await h.status(ref), "working");
@@ -49,11 +50,63 @@ test("herdr: agent blocked at startup → started without the prompt", async () 
     if (m === "workspace.create") return { workspace: { workspace_id: "w3" } };
     if (m === "tab.create") return { tab: { tab_id: "w3:t1" }, root_pane: { pane_id: "w3:p1" } };
     if (m === "agent.start") throw new Error("agent_not_ready: blocked during startup");
+    if (m === "pane.get") return { pane: { agent: "claude", agent_status: "blocked" } };
     return {};
   };
   const r = await hostFor("herdr", { herdrCall }).start(opts);
   assert.equal(r.promptSent, false);
   assert.match(r.message!, /blocked/);
+});
+
+test("herdr: a shell that isn't up yet is retried; a start that leaves no agent closes its tab and fails", async () => {
+  process.env.SESSIONS_SHELL_RETRY_MS = "1";
+  const { hostFor: fresh } = await import("../sessions.ts?retry");
+  const calls: string[] = [];
+  let tries = 0, refuse = false;
+  const herdrCall = async (m: string) => {
+    calls.push(m);
+    if (m === "agent.get") throw new Error("agent_not_found");
+    if (m === "workspace.list") return { workspaces: [{ label: "reviews", workspace_id: "w2" }] };
+    if (m === "tab.create") return { tab: { tab_id: "w2:t4" }, root_pane: { pane_id: "w2:p7" } };
+    if (m === "agent.start") {
+      if (refuse) throw new Error("agent name must start with a lowercase letter");
+      if (++tries < 3) throw new Error("agent target pane w2:p7 is not an available shell");
+    }
+    if (m === "pane.get") return { pane: { agent: null, agent_status: "unknown" } };
+    return {};
+  };
+  const ok = await fresh("herdr", { herdrCall }).start(opts);
+  assert.equal(ok.promptSent, true);
+  assert.equal(calls.filter((m) => m === "agent.start").length, 3);
+  calls.length = 0;
+  refuse = true;
+  await assert.rejects(fresh("herdr", { herdrCall }).start(opts), /agent didn't start: agent name must start/);
+  assert.deepEqual(calls.slice(-2), ["pane.get", "tab.close"]);
+});
+
+test("herdr: a prompt the agent can't take yet is not a failed start; an agent already running under the name is reused", async () => {
+  const calls: string[] = [];
+  let running = false, ready = false;
+  const herdrCall = async (m: string) => {
+    calls.push(m);
+    if (m === "agent.get") { if (!running) throw new Error("agent_not_found"); return { agent: { name: "pr-api-1", pane_id: "w2:p7", tab_id: "w2:t4", cwd: "/w t" } }; }
+    if (m === "workspace.list") return { workspaces: [{ label: "reviews", workspace_id: "w2" }] };
+    if (m === "tab.create") return { tab: { tab_id: "w2:t4" }, root_pane: { pane_id: "w2:p7" } };
+    if (m === "agent.start") { running = true; return {}; }
+    if (m === "agent.prompt" && !ready) throw new Error("agent pr-api-1 is not an active named agent");
+    return {};
+  };
+  const h = hostFor("herdr", { herdrCall });
+  const first = await h.start(opts);
+  assert.equal(first.promptSent, false);
+  assert.match(first.message!, /prompt not sent yet: .*not an active named agent/);
+  assert.equal(first.ref.paneId, "w2:p7");
+  // a retry finds the agent and doesn't open a second tab
+  calls.length = 0;
+  ready = true;
+  const again = await h.start(opts);
+  assert.deepEqual(calls, ["agent.get", "agent.prompt"]);
+  assert.deepEqual([again.promptSent, again.ref.paneId, again.ref.tabId], [true, "w2:p7", "w2:t4"]);
 });
 
 test("hc: run with name, cwd and the prompt as argument; get maps states; focus is attach; close kills and removes", async () => {

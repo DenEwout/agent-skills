@@ -154,7 +154,7 @@ the agents and the UI reads the same everywhere.
   q / Ctrl-C end the process. State and config fall back to herdr's own paths for the plugin
   (`~/.local/state/herdr/plugins/journal`, `~/.config/herdr/plugins/config/journal`), so every host shares
   one config and one set of input runs. Responsive (UI.md, Sizes): one header line and no rule up to 12 rows,
-  no footer up to 6, shorter wording under 34 columns, content capped at an 80-column block beyond 80; in a
+  no footer up to 6, shorter wording under 34 columns, content using the full width beyond 80; in a
   herdr tab too narrow for a side panel it opens zoomed; resize redraws from a clean screen. Plain CSI/SS3 keys, bracketed
   paste, 16 colours, no mouse, no kitty keyboard protocol; every exit path (also SIGTERM and SIGHUP)
   restores the screen.

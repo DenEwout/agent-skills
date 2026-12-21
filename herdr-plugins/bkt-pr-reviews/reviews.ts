@@ -73,7 +73,7 @@ export function statusOf(r: Review | undefined, agent: AgentState): { status: St
   if (!r) return { status: "new" };
   if (r.phase === "queued") return { status: "queued" };
   if (r.phase === "failed") return { status: "failed", detail: r.error };
-  if (r.phase === "starting") return { status: "running", detail: "starting" };
+  if (r.phase === "starting") return { status: "running", detail: "preparing the worktree" };
   const rep = r.report;
   if (!r.session || r.session.host === "none") {
     // started by hand, or prepared for a plain terminal: no host to ask, so the report is all we know
@@ -89,8 +89,10 @@ export function statusOf(r: Review | undefined, agent: AgentState): { status: St
     return { status: "failed", detail: "session closed before it reported" };
   }
   if (agent === "blocked") return { status: "waiting", detail: "session asks something" };
-  if (agent === "working") return { status: "running", detail: rep?.message };
-  if (!r.promptSent) return { status: "running", detail: "starting" };
+  if (!r.promptSent) return { status: "running", detail: "waiting for claude to take the prompt" };
+  if (agent === "working") return { status: "running", detail: rep?.message ?? "reviewing" };
+  // the host didn't say (slow, or not asked yet): a review that was running still is, as far as we know
+  if (agent === "unknown" && (!rep || rep.status === "running")) return { status: "running", detail: rep?.message };
   if (rep?.status === "posted") return { status: "posted", detail: rep.message };
   if (rep?.status === "ready") return { status: "ready", detail: rep.message ?? "report ready, nothing posted" };
   if (rep?.status === "failed") return { status: "failed", detail: rep.message };
@@ -112,11 +114,33 @@ export function toStart(reviews: Review[], agents: Record<string, AgentState>, m
 }
 
 export const promptFor = (r: Review) => `/beta:bkt-pr-review ${r.mode === "feedback" ? "feedback " : ""}${r.key}`;
-export const agentName = (key: string) => `pr-${key.replace(/^[^/]+\//, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}`;
+/**
+ * The session's name on its host: `pr-<repo>-<id>`. Hosts take 32 characters at most, so a long repo name is
+ * cut and gets a short hash of the key, which keeps two long repos with the same start apart.
+ */
+export const agentName = (key: string) => {
+  const name = `pr-${key.replace(/^[^/]+\//, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}`.replace(/-+$/, "");
+  if (name.length <= 32) return name;
+  let h = 2166136261;
+  for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const id = name.match(/-(\d+)$/)?.[1] ?? "";
+  const tail = `-${h.toString(36).padStart(4, "0").slice(-4)}${id ? `-${id}` : ""}`;
+  return name.slice(0, name.length - (id ? id.length + 1 : 0)).slice(0, 32 - tail.length).replace(/-+$/, "") + tail;
+};
 export const worktreePath = (cfg: Config, key: string) => {
   const k = parseKey(key)!;
   return join(cfg.worktreeRoot, `${k.repo}-pr-${k.id}`);
 };
+
+/**
+ * Where the session starts: the clone root, the folder that holds all clones. That is where I start my own
+ * sessions, so claude already trusts it and has its settings and memory; a fresh worktree folder has none of
+ * that and can stop at a prompt nobody sees. The skill finds the worktree through `cli.ts show` and cds into
+ * it. A worktree outside the clone root can't be reached that way (a cd out of the session's folder doesn't
+ * stick), so then the session starts in the worktree itself.
+ */
+export const sessionDir = (cfg: Config, worktree: string) =>
+  worktree.startsWith(cfg.cloneRoot.replace(/\/+$/, "") + "/") ? cfg.cloneRoot : worktree;
 
 // ── I/O: git and the host ──────────────────────────────────────────────────────────────────────
 export interface SessionDeps {
@@ -153,7 +177,8 @@ export const liveSessions = (reviews: Review[], agents: Record<string, AgentStat
 
 /**
  * Starts a session: clone if missing, fetch, worktree (detached at the PR's source branch, so no local
- * branch is created in my clone), then the review's host starts claude with the skill as first prompt.
+ * branch is created in my clone), then the review's host starts claude in the clone root (sessionDir) with
+ * the skill as first prompt.
  */
 export async function startSession(d: SessionDeps, key: string, pr: PrEntry | undefined) {
   const run = d.run ?? runDefault;
@@ -179,7 +204,7 @@ export async function startSession(d: SessionDeps, key: string, pr: PrEntry | un
     set((r) => ({ ...r, worktree: wt }));
     const kind = r0?.host ?? "none";
     const res = await hostOf(d, kind).start({
-      name: agentName(key), cwd: wt, argv: ["claude", "--model", d.cfg.model, "--effort", d.cfg.effort],
+      name: agentName(key), cwd: sessionDir(d.cfg, wt), argv: ["claude", "--model", d.cfg.model, "--effort", d.cfg.effort],
       prompt: promptFor(r0 ?? { key, mode: "review" } as Review), label: `${k.repo}#${k.id}`, workspace: d.cfg.reviewsWorkspace,
       env: kind === "herdr" ? d.env : undefined,
     });
@@ -198,16 +223,31 @@ export async function sendPrompt(d: SessionDeps, key: string) {
   updateReview(d.dir, key, (x) => (x ? { ...x, phase: "started", promptSent: true } : x));
 }
 
-/** One scheduling round: prompt idle sessions that wait for their prompt, then start queued ones. */
-export async function schedule(d: SessionDeps, prs: Record<string, PrEntry>): Promise<{ live: number }> {
-  const reviews = Object.values(readReviews(d.dir));
+/**
+ * One scheduling round: prompt idle sessions that wait for their prompt, put reviews whose session is gone
+ * before it got its prompt back in the queue, then start queued ones.
+ */
+export async function schedule(d: SessionDeps, prs: Record<string, PrEntry>): Promise<{ live: number; pending: number }> {
+  let reviews = Object.values(readReviews(d.dir));
   const agents = await agentStates(reviews, d.hostDeps);
-  for (const r of reviews)
-    if (r.phase === "started" && r.session && r.session.host !== "none" && !r.promptSent && agents[r.key] === "idle")
-      await sendPrompt(d, r.key).catch((e) => d.log(`prompt ${r.key}: ${e.message}`));
+  let requeued = false;
+  for (const r of reviews) {
+    if (r.phase !== "started" || !r.session || r.session.host === "none" || r.promptSent) continue;
+    if (agents[r.key] === "idle") await sendPrompt(d, r.key).catch((e) => d.log(`prompt ${r.key}: ${e.message}`));
+    else if (agents[r.key] === undefined) {
+      // the tab was closed or the host restarted: without this the review would wait for a prompt forever
+      d.log(`session of ${r.key} is gone before it got its prompt: queued again`);
+      updateReview(d.dir, r.key, (x) => (x ? { ...x, phase: "queued", session: undefined } : x));
+      requeued = true;
+    }
+  }
+  if (requeued) reviews = Object.values(readReviews(d.dir));
   const starts = toStart(reviews, agents, d.cfg.maxParallelReviews);
   for (const r of starts) await startSession(d, r.key, prs[r.key]);
-  return { live: liveSessions(reviews, agents) + starts.length };
+  // sessions that are up but still wait for their first prompt: claude takes a few seconds to accept one, so
+  // the caller should come back soon instead of after a full round
+  const pending = Object.values(readReviews(d.dir)).filter((r) => r.phase === "started" && r.session && r.session.host !== "none" && !r.promptSent).length;
+  return { live: liveSessions(reviews, agents) + starts.length, pending };
 }
 
 /** Focus the PR's session on its host: done, a command to attach in this terminal, or a message. */

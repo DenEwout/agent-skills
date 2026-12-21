@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { which } from "../sessions.ts";
 import { defaults, fileOf, keyOf, parseConfig, parseKey } from "../config.ts";
 import {
-  agentName, cleanup, promptFor, queue, readReview, readReviews, schedule, statusOf, toStart, updateReview, type Review,
+  agentName, cleanup, promptFor, queue, readReview, readReviews, schedule, sessionDir, statusOf, toStart, updateReview, type Review,
 } from "../reviews.ts";
 import type { PrEntry } from "../poll.ts";
 
@@ -121,7 +121,7 @@ const PR: PrEntry = {
   source: "feature/x", target: "main", created_on: "t", updated_on: "t", reviewer: true,
 };
 
-test("session: queued review starts in a detached worktree, a tab and claude, then gets the skill prompt", async () => {
+test("session: queued review gets a detached worktree, a tab in the clone root and claude, then gets the skill prompt", async () => {
   const w = gitWorld();
   const h = fakeHerdr();
   const cfg = { ...defaults(), workspace: "acme", cloneRoot: w.cloneRoot, worktreeRoot: join(w.cloneRoot, ".pr-reviews") };
@@ -135,10 +135,12 @@ test("session: queued review starts in a detached worktree, a tab and claude, th
   assert.ok(existsSync(join(cfg.worktreeRoot, "api-pr-1")));
   assert.equal(w.g(join(w.cloneRoot, "api"), "branch", "--list"), branchesBefore, "no local branch created in my clone");
   const m = h.calls.map(([x]) => x);
-  assert.deepEqual(m.filter((x) => !x.startsWith("pane.")), ["workspace.list", "workspace.create", "tab.create", "agent.start", "agent.prompt"]);
+  assert.deepEqual(m.filter((x) => !x.startsWith("pane.")), ["agent.get", "workspace.list", "workspace.create", "tab.create", "agent.start", "agent.prompt"]);
   assert.equal(r.session!.host, "herdr");
   assert.equal(r.session!.paneId, "w9:p2");
-  assert.deepEqual(h.calls.find(([x]) => x === "tab.create")![1], { workspace_id: "w9", cwd: join(cfg.worktreeRoot, "api-pr-1"), label: "api#1", focus: false, env: { BKT_PR_REVIEWS_STATE: "x" } });
+  assert.deepEqual(h.calls.find(([x]) => x === "tab.create")![1], { workspace_id: "w9", cwd: cfg.cloneRoot, label: "api#1", focus: false, env: { BKT_PR_REVIEWS_STATE: "x" } }, "the session starts in the clone root, not in the worktree");
+  assert.equal(r.worktree, join(cfg.worktreeRoot, "api-pr-1"));
+  assert.equal(sessionDir(cfg, "/elsewhere/api-pr-1"), "/elsewhere/api-pr-1", "a worktree outside the clone root is the session's folder");
   assert.deepEqual(h.calls.find(([x]) => x === "agent.start")![1].args, ["--model", "opus", "--effort", "medium"]);
   assert.equal(h.calls.find(([x]) => x === "agent.prompt")![1].text, "/beta:bkt-pr-review acme/api#1");
 
@@ -154,7 +156,7 @@ test("session: queued review starts in a detached worktree, a tab and claude, th
   assert.equal(readReview(dir, PR.key), undefined);
 });
 
-test("session: hc starts a named terminal in the worktree with the prompt as claude's argument; none prints the command", async () => {
+test("session: hc starts a named terminal in the clone root with the prompt as claude's argument; none prints the command", async () => {
   for (const host of ["hc", "none"] as const) {
     const w = gitWorld();
     const cfg = { ...defaults(), workspace: "acme", cloneRoot: w.cloneRoot, worktreeRoot: join(w.cloneRoot, ".pr-reviews") };
@@ -171,18 +173,62 @@ test("session: hc starts a named terminal in the worktree with the prompt as cla
     const r = readReview(dir, PR.key)!;
     assert.equal(r.phase, "started", r.error);
     assert.equal(r.session!.host, host);
-    const wt = join(cfg.worktreeRoot, "api-pr-1");
+    assert.equal(r.worktree, join(cfg.worktreeRoot, "api-pr-1"));
     if (host === "hc") {
-      assert.deepEqual(hc[0], ["run", "--bg", "--json", "--name", "pr-api-1", "--cwd", wt, "--no-parent", "--no-notify", "--",
+      assert.deepEqual(hc[0], ["run", "--bg", "--json", "--name", "pr-api-1", "--cwd", cfg.cloneRoot, "--no-parent", "--no-notify", "--",
         which("claude"), "--model", "opus", "--effort", "medium", "/beta:bkt-pr-review acme/api#1"]);
       assert.equal(r.promptSent, true);
       assert.equal(r.session!.address, "t5");
     } else {
       assert.equal(hc.length, 0);
-      assert.equal(r.session!.command, `cd ${wt} && claude --model opus --effort medium '/beta:bkt-pr-review acme/api#1'`);
+      assert.equal(r.session!.command, `cd ${cfg.cloneRoot} && claude --model opus --effort medium '/beta:bkt-pr-review acme/api#1'`);
       assert.equal(statusOf(r, "unknown").status, "waiting");
     }
   }
+});
+
+test("session: a review whose session is gone before it got its prompt starts again", async () => {
+  const w = gitWorld();
+  const h = fakeHerdr();
+  const cfg = { ...defaults(), workspace: "acme", cloneRoot: w.cloneRoot, worktreeRoot: join(w.cloneRoot, ".pr-reviews") };
+  const dir = join(w.root, "reviews");
+  const logs: string[] = [];
+  queue(dir, PR.key, "review", "t1", false, "herdr");
+  // as left behind by a start into a tab that was closed since: started, no prompt, a pane herdr doesn't know
+  updateReview(dir, PR.key, (r) => ({ ...r!, phase: "started", promptSent: false, session: { host: "herdr", name: "pr-api-1", cwd: "/w", tabId: "w1:t3", paneId: "w1:p3" } }));
+  await schedule({ cfg, dir, hostDeps: { herdrCall: h.call }, env: {}, log: (s) => logs.push(s) }, { [PR.key]: PR });
+  const r = readReview(dir, PR.key)!;
+  assert.deepEqual([r.phase, r.promptSent, r.session!.paneId], ["started", true, "w9:p2"]);
+  assert.match(logs.join("\n"), /is gone before it got its prompt/);
+});
+
+test("agentName fits the hosts' 32 characters: long repo names are cut and stay apart", () => {
+  assert.equal(agentName("acme/api#1"), "pr-api-1");
+  assert.equal(agentName("acme/documents-service#17"), "pr-documents-service-17");
+  const long = agentName("acme/customer-invoicing-portal-web#177"), other = agentName("acme/customer-invoicing-portal-api#177");
+  for (const n of [long, other, agentName("acme/" + "x".repeat(80) + "#123456")]) assert.match(n, /^[a-z][a-z0-9_-]{0,31}$/, n);
+  assert.match(long, /^pr-customer-invoicing-p-[a-z0-9]{4}-177$/);
+  assert.notEqual(long, other);
+  assert.equal(agentName("acme/customer-invoicing-portal-web#177"), long, "stable");
+});
+
+test("schedule tells how many sessions still wait for their first prompt, and sends it once the agent is idle", async () => {
+  const w = gitWorld();
+  const h = fakeHerdr();
+  let ready = false;
+  const call = async (m: string, p: any) => {
+    if (m === "agent.prompt" && !ready) { h.calls.push([m, p]); throw new Error("agent pr-api-1 is not an active named agent"); }
+    return h.call(m, p);
+  };
+  const cfg = { ...defaults(), workspace: "acme", cloneRoot: w.cloneRoot, worktreeRoot: join(w.cloneRoot, ".pr-reviews") };
+  const dir = join(w.root, "reviews");
+  const deps = { cfg, dir, hostDeps: { herdrCall: call }, env: {}, log: () => {} };
+  queue(dir, PR.key, "review", "t1", false, "herdr");
+  assert.equal((await schedule(deps, { [PR.key]: PR })).pending, 1);
+  assert.equal(readReview(dir, PR.key)!.promptSent, false);
+  ready = true;
+  assert.equal((await schedule(deps, { [PR.key]: PR })).pending, 0);
+  assert.equal(readReview(dir, PR.key)!.promptSent, true);
 });
 
 test("session: a failed start is recorded with its reason", async () => {

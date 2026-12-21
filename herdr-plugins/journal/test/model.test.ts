@@ -178,3 +178,14 @@ test("scanTodos returns where each todo lives", () => {
   const [t] = scanTodos(dir);
   assert.deepEqual({ file: t.file, line: t.line, raw: t.raw }, { file: join(dir, "2026-12-20-daily.md"), line: 1, raw: "- [ ] here" });
 });
+
+test("a picked scope is remembered per folder", async () => {
+  const { loadPicked, savePicked } = await import("../model.ts");
+  const path = join(mkdtempSync(join(tmpdir(), "journal-picked-")), "state", "picked.json");
+  assert.equal(loadPicked(path, "/code/misc"), undefined);
+  savePicked(path, "/code/misc", "acme");
+  savePicked(path, "/code/other", "beta");
+  assert.equal(loadPicked(path, "/code/misc"), "acme");
+  assert.equal(loadPicked(path, "/code/other"), "beta");
+  assert.equal(loadPicked(path, "/code/none"), undefined);
+});

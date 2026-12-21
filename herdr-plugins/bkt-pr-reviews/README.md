@@ -81,9 +81,20 @@ Sessions start on the host of the view that queued them.
   - my PRs: someone commented or requested changes after my last comment or push.
 - **Notifications.** In the herdr TUI, new items raise one notification per poll. Nothing depends on it: new
   items are always at the top of their section.
+- **Feedback.** A PR with a review shows its status at the right of its first line (`queued 40s`,
+  `running 2min`, `ready 5min ago`), under it what the review says (`3 findings, nothing posted`) and the
+  report's address as a link you can ctrl+click. Running rows have a spinner as marker; the header's third
+  line counts what the sessions are doing. Cyan runs, yellow waits, green is done, red failed.
+- **Layout.** From 30 rows up there is a thin divider between PRs; each section title runs into a rule. From
+  120 columns a PR is laid out in columns: name, title and status on the first line; who, the review's outcome
+  and the report's address on the second; the PR's Bitbucket address on the third. Narrower panes stack these.
+  Both addresses are links (ctrl+click).
+- **Enter.** On a ready review it opens the report; on any other PR it focuses the review session or starts
+  one. `e` always goes to the session, `a` always opens the report.
 - **Sessions.** `s` queues a review; the poller starts at most `max_parallel_reviews` at once: clone into
   `<clone_root>/<repo>` if missing, `git fetch`, a detached worktree in `<worktree_root>/<repo>-pr-<id>` (no
-  local branch is created in the clone), then a session on the host (see the table above) running
+  local branch is created in the clone), then a session on the host (see the table above), started in
+  `<clone_root>` (the skill cds into the worktree), running
   `claude --model opus --effort medium` with `/beta:bkt-pr-review <ws>/<repo>#<id>` as its first prompt (my
   own PRs: `feedback` mode). The session reports back through `cli.ts`, so the row shows queued, running,
   ready, waiting or failed. Nothing is posted until I tell the session what to post.
@@ -103,14 +114,14 @@ poll_minutes = 10
 sweep_minutes = 60
 sweep_days = 30
 stale_days = 14                     # older review requests fold under "older than 14d"
-max_parallel_reviews = 2
+max_parallel_reviews = 2             # 1 to 16
 call_budget = 400                   # Bitbucket calls per hour for the poller, at most 500
 reviews_workspace = "reviews"
 model = "opus"
 effort = "medium"
 icons = "unicode"                   # or "nerd", or "ascii" for fonts that draw Unicode badly
 idle_minutes = 60                   # poller exits after this long with no view and no live session
-width = 42                          # panel width, 34 to 60
+width = 42                          # panel width, 34 to 60 columns, or a share of the tab: "33%"
 ```
 
 ## Keys
@@ -133,7 +144,7 @@ width = 42                          # panel width, 34 to 60
 Opening a URL: the host may have no display, so `a` and `o` always print the URL as plain text in the footer.
 On top of that it is an OSC 8 link, it is copied with OSC 52 (herdr forwards the clipboard to the attached
 client), and in the herdr TUI the panel asks herdr to activate the link, which is what a click on it does.
-Terminals that ignore OSC 8 or 52 still show the text. On wide terminals the content stays in 80 columns.
+Terminals that ignore OSC 8 or 52 still show the text. On wide terminals the content uses the full width.
 
 ## What you see
 

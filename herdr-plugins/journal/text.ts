@@ -118,7 +118,7 @@ export const markerWidth = (ic: Icons) =>
   Math.max(...[ic.open, ic.closed, ic.todo, ic.done, ic.bullet, ic.estimate, ic.gap].map(strWidth));
 
 // ── config: <HERDR_PLUGIN_CONFIG_DIR>/config.toml ───────────────────────────────────────────────
-export interface Config { icons: IconSet; width: number }
+export interface Config { icons: IconSet; width: number; widthPercent?: number } // widthPercent: share of the tab, wins over width
 export const DEFAULT_CONFIG: Config = { icons: "unicode", width: 42 };
 
 /** Reads the few `key = value` lines we support (a TOML subset). Unknown keys and bad values are ignored. */
@@ -132,7 +132,8 @@ export function parseConfig(src: string): { config: Config; warnings: string[] }
     if (!m) { warnings.push(`config: can't read "${line}"`); continue; }
     const v = m[2].trim().replace(/^"(.*)"$/, "$1");
     if (m[1] === "icons" && v in ICON_SETS) config.icons = v as IconSet;
-    else if (m[1] === "width" && /^\d+$/.test(v) && +v >= 30 && +v <= 120) config.width = +v;
+    else if (m[1] === "width" && /^\d+$/.test(v) && +v >= 30 && +v <= 120) { config.width = +v; delete config.widthPercent; }
+    else if (m[1] === "width" && /^([1-8]\d)%$/.test(v)) config.widthPercent = +v.slice(0, -1); // "33%": a share of the tab, 10 to 89
     else warnings.push(`config: ignored ${m[1]} = ${m[2]}`);
   }
   return { config, warnings };

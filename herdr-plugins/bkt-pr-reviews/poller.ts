@@ -4,7 +4,7 @@
 //   node poller.ts --run          the poller loop itself (foreground; --start runs this detached)
 //   node poller.ts --once         one poll, then exit (development)
 //
-// Every 15s it schedules review sessions; every poll_minutes it polls Bitbucket, every sweep_minutes it sweeps.
+// Every 15s (2s while a session waits for its first prompt) it schedules review sessions; every poll_minutes it polls Bitbucket, every sweep_minutes it sweeps.
 // SIGUSR1 or a <data>/poll.request file asks for a poll now. Its lifetime isn't tied to any host: it exits
 // after idle_minutes with no open view (heartbeats in <data>/views/) and no live review session, and the next
 // view, launcher, `cli.ts poll` or herdr startup hook starts it again.
@@ -102,6 +102,7 @@ async function run() {
   writePointer(dataDir, here);
   let busy = false;
   let lastActive = Date.now();
+  let soon = false;
   for (;;) {
     if (!busy) {
       busy = true;
@@ -120,14 +121,16 @@ async function run() {
             log(`closed ${key} (${r.cache.closed[key]?.state}): ${c.message}`);
           }
         }
-        const { live } = await schedule(deps, readCache(P.cache, cfg.workspace).prs);
+        const { live, pending } = await schedule(deps, readCache(P.cache, cfg.workspace).prs);
+        soon = pending > 0;
         if (live > 0 || viewsAlive(dataDir) > 0) lastActive = Date.now();
         else if (Date.now() - lastActive >= cfg.idleMinutes * 60_000) { log(`no view and no live session for ${cfg.idleMinutes}min, exit`); return; }
       } catch (e) {
         log(`loop: ${(e as Error).stack ?? e}`);
       } finally { busy = false; }
     }
-    await new Promise<void>((r) => { const t = setTimeout(r, 15_000); wake = () => { clearTimeout(t); r(); }; });
+    // a session that waits for its first prompt is looked at again in 2s, not after a whole round
+    await new Promise<void>((r) => { const t = setTimeout(r, soon ? 2_000 : 15_000); wake = () => { clearTimeout(t); r(); }; });
   }
 }
 

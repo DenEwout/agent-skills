@@ -198,8 +198,10 @@ OSC 52. To verify during the build on herdr 0.9.1.
 
 1. Repo at `<cloneRoot>/<repo>`? If not, `bkt repo clone` it there.
 2. `git fetch`, then a worktree for the PR's source branch (`herdr worktree`), named after the PR id.
-3. A tab in the `reviews` workspace, cwd in the worktree, running `claude` with
-   `/beta:bkt-pr-review <ws>/<repo>#<id>` as its first prompt. Own PRs get mode `feedback`.
+3. A tab in the `reviews` workspace, cwd in the clone root (the group folder I start my own sessions in, so
+   claude already trusts it; a fresh worktree folder can stop at a prompt nobody sees), running `claude` with
+   `/beta:bkt-pr-review <ws>/<repo>#<id>` as its first prompt. The skill reads the worktree from the review
+   record and cds into it. A worktree outside the clone root is the cwd itself. Own PRs get mode `feedback`.
 4. The tab is recorded in the cache so Enter can focus it and herdr's agent status feeds the row status.
 
 At most `maxParallelReviews` run at once (default 2); the rest stay `queued`. A session that stops on an
@@ -226,14 +228,24 @@ Mode `review`:
 Mode `feedback` (my own PRs): load the open reviewer comments, propose per comment a fix or a reply, apply
 fixes only when I say so, never push or reply on its own.
 
-Report skeleton, fixed order:
+Report, fixed order. The page is a fixed template (`plugins/beta/skills/bkt-pr-review/report/template.html`)
+that `report/build.mjs` fills from the session's `review.json`, so every report looks and works the same and
+the session never writes HTML:
 
 1. Header: repo, PR, author, branches, Jira key and summary, links.
 2. Verdict proposal: approve, request changes or comment, in one line with the reason.
-3. Does it do what the ticket asks: ticket intent against the change.
-4. Findings: numbered, severity, file and line, explanation, proposed comment text as it would be posted.
-5. Existing discussion: what others already raised, so I don't repeat it.
-6. Not reviewed: what was skipped and why (generated code, too large, no access).
+3. Three questions, answered for every PR: what is the blast radius, is it proven that it works, can it be
+   done simpler (less code at the same quality, no non-functional requirements nobody asked for, no scope
+   creep). Each has a rating and names its evidence.
+4. Does it do what the ticket asks: ticket intent against the change.
+5. Findings: numbered, severity, file and line, the code at that place (read from the worktree by the
+   builder, added lines marked), explanation, a suggested change as a diff where the fix is concrete, and
+   the proposed comment text as it would be posted.
+6. Existing discussion: what others already raised, so I don't repeat it.
+7. Not reviewed: what was skipped and why (generated code, too large, no access).
+
+The page is interactive but posts nothing: I tick findings, edit comment texts, pick a verdict, and copy
+an instruction (`post 1, 3; request changes`, plus `N: text` for an edited comment) to paste in the session.
 
 The findings' numbers are what I refer to when telling the session what to post.
 
@@ -314,9 +326,10 @@ above, this section wins.
   the one of the view that queued the review (`detectHost()`: `HERDR_ENV=1` first, then `HC_TERMINAL_ID`), so
   the poller starts it where the user is.
   - herdr: tab in the `reviews` workspace, `agent.start` (kind `claude`, `--model opus --effort medium`), then
-    `agent.prompt`. If claude is blocked at startup (folder trust prompt), the row shows `waiting` and the
-    poller sends the prompt once the agent is idle. Enter: `agent.focus`, falling back to tab and pane focus.
-  - hc: `hc run --bg --json --name pr-<repo>-<id> --cwd <worktree> --no-parent --no-notify -- claude --model …
+    `agent.prompt`. If claude is blocked at startup or can't take the prompt yet, the row shows `waiting` and
+    the poller sends the prompt once the agent is idle. An agent that already runs under the name is reused,
+    and a review whose tab is gone before it got its prompt is queued again. Enter: `agent.focus`, falling back to tab and pane focus.
+  - hc: `hc run --bg --json --name pr-<repo>-<id> --cwd <clone root> --no-parent --no-notify -- claude --model …
     "/beta:bkt-pr-review …"`. The prompt is claude's own argument, so it doesn't depend on hc's first-message
     delivery. Status from `hc get --json` (`state` live/finished, `status` idle/working/done/blocked/error).
     `--no-parent` because the poller is a detached process, not an hc terminal. Enter runs `hc attach` in the
@@ -357,7 +370,7 @@ above, this section wins.
   command with exit 2 instead of opening the view (found when a test typo started a real poller).
 - **View as a standalone program.** `node panel.ts` runs in any terminal. Panel registry, focus back and
   close-through-herdr only happen in a herdr TUI pane (`HERDR_ENV=1` and `HERDR_PANE_ID`); elsewhere `q` exits
-  in place and `Esc` does nothing and isn't offered. Content stays in an 80-column block on wide terminals.
+  in place and `Esc` does nothing and isn't offered. Content uses the full width on wide terminals.
 - **Icons**, reconciled with the journal's `text.ts`: same width code, `ICON_SETS`, `markerWidth`, and the
   journal's glyphs for shared meanings in every set (ascii `[ ]` open/new, `[x]` done/posted, `...` running,
   `ok`, `!` failed, `|` bar, `-` rule and separator, `+` more). ASCII row markers can be three columns, so

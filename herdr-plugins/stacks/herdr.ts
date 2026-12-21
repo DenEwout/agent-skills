@@ -79,12 +79,11 @@ export function writeShared(path: string, f: (p: SharedPanel[]) => SharedPanel[]
 }
 /** Panels of other plugins that still exist in the tab. */
 async function livePeers(tab: string, plugin: string): Promise<SharedPanel[]> {
-  const out: SharedPanel[] = [];
-  for (const p of readShared(sharedPath(tab))) {
-    if (p.plugin === plugin) continue;
-    try { if ((await call("pane.get", { pane_id: p.pane })).pane?.tab_id === tab) out.push(p); } catch { /* stale */ }
-  }
-  return out;
+  // asked at once: a herdr call can take a 100 ms server tick, and these don't depend on each other
+  const peers = readShared(sharedPath(tab)).filter((p) => p.plugin !== plugin);
+  const live = await Promise.all(peers.map((p) =>
+    call("pane.get", { pane_id: p.pane }).then((r) => r.pane?.tab_id === tab, () => false /* stale */)));
+  return peers.filter((_, k) => live[k]);
 }
 /** Below the other panels: the bottom-most peer pane. */
 export function peerTarget(l: Layout, peers: string[]): string | undefined {
@@ -116,6 +115,8 @@ export function tabWidth(l: Layout): number {
   if (!l.panes.length) return 0;
   return Math.max(...l.panes.map((p) => p.rect.x + p.rect.width)) - Math.min(...l.panes.map((p) => p.rect.x));
 }
+/** The panel's width in columns: `percent` of the tab when given (`width = "33%"` in config.toml), else `width`. */
+export const colsFor = (l: Layout, width: number, percent?: number) => (percent ? Math.round(tabWidth(l) * percent / 100) : width);
 /** A side panel of `width` columns leaves the rest of the tab usable. Otherwise (phone, small window) it opens zoomed. */
 export const fitsBeside = (l: Layout, width: number) => tabWidth(l) >= width + MIN_MAIN_COLS;
 async function zoom(pane: string, on: boolean, log: (s: string) => void) {
@@ -156,7 +157,7 @@ export function decide(reg: Registry, tab: string, focused: string | undefined, 
 
 // ── toggle (I/O) ────────────────────────────────────────────────────────────────────────────────
 interface Ctx { tab_id?: string; focused_pane_id?: string; workspace_cwd?: string; workspace_id?: string }
-export async function toggle(o: { stateDir: string; width: number; pluginId: string; log: (s: string) => void }) {
+export async function toggle(o: { stateDir: string; width: number; widthPercent?: number; pluginId: string; log: (s: string) => void }) {
   const ctx: Ctx = JSON.parse(process.env.HERDR_PLUGIN_CONTEXT_JSON || "{}");
   const tab = ctx.tab_id ?? process.env.HERDR_TAB_ID;
   if (!tab) throw new Error("no tab in the plugin context");
@@ -182,15 +183,17 @@ export async function toggle(o: { stateDir: string; width: number; pluginId: str
     // the tab got too narrow for a side panel since it opened (phone attached, window shrunk): take the tab
     try {
       const l: Layout = (await call("pane.layout", { pane_id: step.pane })).layout;
-      if (!l.zoomed && !fitsBeside(l, o.width)) await zoom(step.pane, true, o.log);
+      if (!l.zoomed && !fitsBeside(l, colsFor(l, o.width, o.widthPercent))) await zoom(step.pane, true, o.log);
     } catch (e) { o.log(`layout: ${(e as Error).message}`); }
     const pid = readRegistry(reg)[tab]?.pid;
     if (pid) try { process.kill(pid, "SIGUSR1"); } catch { /* panel process gone; the pane will show it */ }
     return;
   }
   // open: below another plugin's panel if one is open in this tab, else on the right edge
-  const layout: Layout = (await call("pane.layout", { pane_id: ctx.focused_pane_id })).layout;
-  const peers = await livePeers(tab, o.pluginId);
+  const [layout, peers] = await Promise.all([
+    call("pane.layout", { pane_id: ctx.focused_pane_id }).then((r): Layout => r.layout),
+    livePeers(tab, o.pluginId),
+  ]);
   const below = peerTarget(layout, peers.map((p) => p.pane));
   const target = below ?? pickTarget(layout) ?? ctx.focused_pane_id;
   const env: Record<string, string> = {};
@@ -203,20 +206,22 @@ export async function toggle(o: { stateDir: string; width: number; pluginId: str
   updateRegistry(reg, (r) => { r[tab] = { ...r[tab], pane, prev: ctx.focused_pane_id }; });
   writeShared(sharedPath(tab), (p) => [...p.filter((x) => x.plugin !== o.pluginId), { plugin: o.pluginId, pane, opened: new Date().toISOString() }]);
   o.log(`opened ${pane} ${below ? `below ${below}` : `right of ${target}`}`);
-  await place(pane, o.width, o.log, !!below);
+  await place(pane, o.width, o.log, !!below, o.widthPercent);
 }
 
 /** Gives a freshly opened panel its size: `width` columns on the right, or the whole tab when that doesn't fit. */
-export async function place(pane: string, width: number, log: (s: string) => void, stacked = false) {
+export async function place(pane: string, width: number, log: (s: string) => void, stacked = false, percent?: number) {
   const l: Layout = (await call("pane.layout", { pane_id: pane })).layout;
+  width = colsFor(l, width, percent);
   if (!fitsBeside(l, width)) { await zoom(pane, true, log); log(`zoomed ${pane}: tab is ${tabWidth(l)} columns`); }
-  else if (!stacked) await resize(pane, width, log);
+  else if (!stacked) await resize(pane, width, log, l);
 }
 
 /** Sets the panel's split so the panel is `width` columns wide; one correction pass for borders. */
-export async function resize(pane: string, width: number, log: (s: string) => void) {
+export async function resize(pane: string, width: number, log: (s: string) => void, known?: Layout) {
   for (let pass = 0; pass < 2; pass++) {
-    const l: Layout = (await call("pane.layout", { pane_id: pane })).layout;
+    // `known`: the layout the caller just fetched, so the first pass doesn't ask again
+    const l: Layout = (pass === 0 && known) || (await call("pane.layout", { pane_id: pane })).layout;
     const me = l.panes.find((p) => p.pane_id === pane);
     const split = panelSplit(l, pane);
     if (!me || !split) { log(`resize: no split found for ${pane}`); return; }

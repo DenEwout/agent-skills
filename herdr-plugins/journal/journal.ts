@@ -17,7 +17,7 @@
 import { appendFileSync, existsSync, mkdirSync, watch, type FSWatcher } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { activityPath, dayOf, expand } from "./format.ts";
-import { forgetRun, loadCollapsed, saveCollapsed } from "./model.ts";
+import { forgetRun, loadCollapsed, saveCollapsed, savePicked } from "./model.ts";
 import { ICON_SETS, type IconSet, loadConfig } from "./text.ts";
 import {
   clampSelection, type Effect, handleKey, parseKeys, render, scrollToSelection, type State, stripAnsi,
@@ -39,7 +39,7 @@ const herdr = () => import("./herdr.ts");
 if (args.includes("--toggle")) {
   if (host !== "herdr") { console.error("journal.toggle: only inside the herdr TUI; run journal.ts elsewhere"); process.exit(1); }
   const { config } = loadConfig(paths.configDir);
-  herdr().then((h) => h.toggle({ stateDir, width: config.width, pluginId: process.env.HERDR_PLUGIN_ID || "journal", log }))
+  herdr().then((h) => h.toggle({ stateDir, width: config.width, widthPercent: config.widthPercent, pluginId: process.env.HERDR_PLUGIN_ID || "journal", log }))
     .then(() => process.exit(0))
     .catch((e) => { log(`toggle failed: ${e.stack ?? e}`); console.error(`journal.toggle: ${e.message}`); process.exit(1); });
 } else if (args.includes("--json") || COMMANDS.includes(args[0])) {
@@ -134,6 +134,7 @@ function main() {
       }
       case "pickScope":
         state.scope = state.scopes[e.index];
+        try { savePicked(paths.pickedPath, state.cwd, state.scope.scope); } catch (err) { log(`picked: ${(err as Error).message}`); }
         state.collapsed = loadCollapsed(collapsedPath, state.scope.scope);
         reload();
         return watchAll();

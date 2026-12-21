@@ -15,8 +15,9 @@
 //   await hostFor("herdr").notify("plugin: title", "body");   // false where the host has no notifications
 //
 // herdr: a tab in a workspace found or created by label, `agent.start` (the agent kind is argv[0]), then
-//   `agent.prompt`. If the agent is blocked at startup (folder trust, login) promptSent is false: call
-//   prompt() once status() says idle. Requests go over HERDR_SOCKET_PATH (default ~/.config/herdr/herdr.sock).
+//   `agent.prompt`. If the agent is blocked at startup (folder trust, login) or not ready for a prompt yet,
+//   promptSent is false: call prompt() once status() says idle. An agent that already runs under `name` is
+//   reused instead of opening a second tab. Requests go over HERDR_SOCKET_PATH (default ~/.config/herdr/herdr.sock).
 // hc: `hc run --bg --name <name> --cwd <cwd> --no-parent --no-notify <argv> <prompt>`; the prompt is the
 //   program's own first argument, so it doesn't depend on hc delivering a first message. hc starts programs
 //   with its own login environment, not the caller's, so argv[0] is resolved to an absolute path first. hc has no per-run
@@ -42,7 +43,7 @@ export interface SessionRef {
   address?: string; // hc, e.g. t7
 }
 export interface StartOptions {
-  name: string; // unique per host: 1-32 of a-z 0-9 - _
+  name: string; // unique per host: a lowercase letter, then a-z 0-9 - _, 32 at most (herdr refuses anything else)
   cwd: string;
   argv: string[]; // the agent command, e.g. ["claude", "--model", "opus"]
   prompt?: string; // first prompt
@@ -88,6 +89,7 @@ export function shellCommand(o: StartOptions): string {
 }
 
 // ── herdr TUI ───────────────────────────────────────────────────────────────────────────────────
+const SHELL_RETRY_MS = +(process.env.SESSIONS_SHELL_RETRY_MS ?? 700);
 let seq = 0;
 export function herdrCall(method: string, params: object, timeoutMs = 8000): Promise<any> {
   const socket = process.env.HERDR_SOCKET_PATH ||
@@ -115,9 +117,35 @@ export function herdrCall(method: string, params: object, timeoutMs = 8000): Pro
 }
 
 function herdrHost(call: (m: string, p: object) => Promise<any>): Host {
+  // The session exists by now, so a prompt that can't be delivered yet (the agent is still starting, or asks
+  // something first) is not a failed start: the caller sends it with prompt() once status() says idle.
+  async function firstPrompt(ref: SessionRef, o: StartOptions): Promise<StartResult> {
+    if (!o.prompt) return { ref, promptSent: false };
+    try { await call("agent.prompt", { target: o.name, text: o.prompt }); }
+    catch (e) { return { ref, promptSent: false, message: `prompt not sent yet: ${(e as Error).message}` }; }
+    return { ref, promptSent: true };
+  }
+  // A tab that was just created may not have its shell up yet: herdr then says the pane "is not an available
+  // shell". That passes within a second or two, so try again a few times.
+  async function startAgent(o: StartOptions, paneId: string) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await call("agent.start", { name: o.name, kind: basename(o.argv[0]), pane_id: paneId, args: o.argv.slice(1), timeout_ms: 60_000 });
+        return;
+      } catch (e) {
+        if (attempt >= 5 || !/not an available shell/.test((e as Error).message)) throw e;
+        await new Promise((r) => setTimeout(r, SHELL_RETRY_MS));
+      }
+    }
+  }
   return {
     kind: "herdr",
     async start(o) {
+      // A session with this name is still there (an earlier start we lost track of, a retry): use it. A second
+      // tab couldn't run an agent under the same name anyway.
+      const old = await call("agent.get", { target: o.name }).then((r) => r?.agent, () => undefined);
+      if (old?.pane_id)
+        return firstPrompt({ host: "herdr", name: o.name, cwd: old.cwd ?? o.cwd, command: shellCommand(o), tabId: old.tab_id, paneId: old.pane_id }, o);
       const label = o.workspace ?? "agents";
       const list = await call("workspace.list", {});
       let ws = (list.workspaces ?? []).find((w: any) => w.label === label)?.workspace_id;
@@ -125,13 +153,17 @@ function herdrHost(call: (m: string, p: object) => Promise<any>): Host {
       const tab = await call("tab.create", { workspace_id: ws, cwd: o.cwd, label: o.label ?? o.name, focus: false, env: o.env ?? {} });
       const ref: SessionRef = { host: "herdr", name: o.name, cwd: o.cwd, command: shellCommand(o), tabId: tab.tab.tab_id, paneId: tab.root_pane.pane_id };
       try {
-        await call("agent.start", { name: o.name, kind: basename(o.argv[0]), pane_id: ref.paneId, args: o.argv.slice(1), timeout_ms: 60_000 });
+        await startAgent(o, ref.paneId!);
       } catch (e) {
-        return { ref, promptSent: false, message: `agent not ready: ${(e as Error).message}` };
+        // An agent runs in the pane but isn't ready (it asks something at startup): keep the session, the
+        // prompt follows once it is idle. No agent in the pane: nothing started, so don't leave an empty tab
+        // behind that looks like a session.
+        const pane = await call("pane.get", { pane_id: ref.paneId }).then((r) => r?.pane, () => undefined);
+        if (pane?.agent) return { ref, promptSent: false, message: `agent not ready: ${(e as Error).message}` };
+        await call("tab.close", { tab_id: ref.tabId }).catch(() => {});
+        throw new Error(`agent didn't start: ${(e as Error).message}`);
       }
-      if (!o.prompt) return { ref, promptSent: false };
-      await call("agent.prompt", { target: o.name, text: o.prompt });
-      return { ref, promptSent: true };
+      return firstPrompt(ref, o);
     },
     async prompt(ref, text) { await call("agent.prompt", { target: ref.name, text }); },
     async status(ref) {

@@ -10,18 +10,25 @@ min_herdr_version = "0.9.1"
 platforms = ["linux"]
 description = "Right side panel with the compose stacks on this machine: memory, who uses them, orphans first; stop, down or keep."
 
+# Builds the native toggle when cargo is there. Never fails: without it the toggle runs in Node.
+[[build]]
+command = ["sh", "../panel-toggle/build.sh"]
+
 [[actions]]
 id = "toggle"
 title = "Stacks: toggle the panel"
 # No panel in this tab: open it on the right edge (below another plugin's panel if one is open) and focus it.
 # Open but not focused: focus it. Focused: close it and go back to the pane you came from.
-command = ["node", "stacks.ts", "--toggle"]
+# toggle.sh runs the native toggle (../panel-toggle) when it has been built, else `node stacks.ts --toggle`:
+# the same steps, but Node needs about 0.1 s to start first.
+command = ["sh", "toggle.sh"]
 
 [[panes]]
 id = "panel"
 title = "stacks"
 placement = "split"
-command = ["node", "stacks.ts"]
+# `--import ./cache.ts` turns on Node's compile cache before stacks.ts loads: about 0.1 s less per start.
+command = ["node", "--import", "./cache.ts", "stacks.ts"]
 
 # Keys are bound in the user's herdr config, not here:
 #   [[keys.command]]
