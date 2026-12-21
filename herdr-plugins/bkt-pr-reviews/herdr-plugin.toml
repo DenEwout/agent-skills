@@ -1,0 +1,39 @@
+# PR reviews: every Bitbucket Cloud PR where the ball is in my court, in a right side panel, with review
+# sessions queued from it. Spec: specs/bkt-pr-reviews.md. UI rules: herdr-plugins/UI.md. Install pinned:
+#   herdr plugin install DenEwout/agent-skills/herdr-plugins/bkt-pr-reviews --ref <tag>
+# Checked against herdr v0.9.1's manifest schema (`herdr api schema`: [[startup]] is part of it and the server
+# runs startup hooks at start) and validated with `herdr plugin link` on 0.9.1.
+# Commands call plain `node`: it must be 23.6 or newer on the system PATH (herdr-plugins/UI.md, Code), since
+# the herdr server doesn't use the shell's PATH.
+
+id = "bkt-pr-reviews"
+name = "PR reviews"
+version = "0.1.0"
+min_herdr_version = "0.9.1"
+platforms = ["linux", "macos"]
+description = "Right side panel with the Bitbucket PRs that need you; queue review sessions and open their reports."
+
+# One-shot at herdr server start: a detached poller, unless a live one holds the lock. The panel also starts
+# it when it opens and none is running.
+[[startup]]
+command = ["node", "poller.ts", "--start"]
+
+[[actions]]
+id = "toggle"
+title = "PR reviews: toggle the panel"
+# No panel in this tab: open it right of the tab and focus it. Open but not focused: focus it.
+# Focused: close it and go back to the pane you came from.
+command = ["node", "panel.ts", "--toggle"]
+
+[[panes]]
+id = "panel"
+title = "pr reviews"
+placement = "split"
+command = ["node", "panel.ts"]
+
+# Keys are bound in the user's herdr config, not here:
+#   [[keys.command]]
+#   key = "prefix+p"
+#   type = "plugin_action"
+#   command = "bkt-pr-reviews.toggle"
+#   description = "pr reviews panel"

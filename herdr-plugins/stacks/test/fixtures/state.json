@@ -1,0 +1,276 @@
+{
+  "v": 1,
+  "ts": "2026-12-20T21:40:00.000Z",
+  "title": "stacks",
+  "summary": "5 running  19.1G",
+  "running": 5,
+  "total_memory": 20512453427.2,
+  "memory": "19.1G",
+  "docker": {
+    "refreshed_at": "2026-12-20T21:39:57Z",
+    "age_s": 3,
+    "stale": false,
+    "refreshing": false
+  },
+  "sections": [
+    {
+      "id": "orphans",
+      "title": "orphans",
+      "count": 2,
+      "summary": "2  5.5G",
+      "folded": false,
+      "items": [
+        {
+          "id": "invoicing-e2e",
+          "section": "orphans",
+          "kind": "stack",
+          "status": "orphan",
+          "text": "invoicing-e2e",
+          "detail": "4.1G  2h",
+          "state": "partial",
+          "containers": {
+            "running": 7,
+            "total": 8
+          },
+          "memory": 4402341478.4,
+          "memory_text": "4.1G",
+          "started_at": "2026-12-20T19:40:00Z",
+          "uptime_minutes": 120,
+          "uptime": "2h",
+          "working_dir": "/home/ewout/IdeaProjects/acme/invoicingfrontend/e2e",
+          "config_files": [
+            "/home/ewout/IdeaProjects/acme/invoicingfrontend/e2e/compose.yaml"
+          ],
+          "users": [
+            {
+              "id": "wF:p4",
+              "label": "invoicing-e2e-run",
+              "status": "gone",
+              "live": false,
+              "session_id": "s-wF:p4",
+              "last_seen": "2026-12-20T19:45:00Z"
+            }
+          ],
+          "actions": [
+            "stop",
+            "down",
+            "keep"
+          ]
+        },
+        {
+          "id": "doubledxmlid",
+          "section": "orphans",
+          "kind": "stack",
+          "status": "orphan",
+          "text": "doubledxmlid",
+          "detail": "1.4G  1h30",
+          "state": "running",
+          "containers": {
+            "running": 3,
+            "total": 3
+          },
+          "memory": 1503238553.6,
+          "memory_text": "1.4G",
+          "started_at": "2026-12-20T20:10:00Z",
+          "uptime_minutes": 90,
+          "uptime": "1h30",
+          "working_dir": "/home/ewout/IdeaProjects/acme/billing-wt-doubled-xmlid/e2e",
+          "config_files": [
+            "/home/ewout/IdeaProjects/acme/billing-wt-doubled-xmlid/e2e/compose.yaml"
+          ],
+          "users": [
+            {
+              "id": "w9:p2",
+              "label": "xmlid-repro",
+              "status": "gone",
+              "live": false,
+              "session_id": "s-w9:p2",
+              "last_seen": "2026-12-20T20:15:00Z"
+            }
+          ],
+          "job": {
+            "action": "stop",
+            "status": "failed",
+            "started": "2026-12-20T21:39:00Z",
+            "error": "cannot stop container: permission denied"
+          },
+          "actions": [
+            "stop",
+            "down",
+            "keep"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "in-use",
+      "title": "in use",
+      "count": 1,
+      "summary": "1  11.6G",
+      "folded": false,
+      "items": [
+        {
+          "id": "billing-perf",
+          "section": "in-use",
+          "kind": "stack",
+          "status": "in-use",
+          "text": "billing-perf",
+          "detail": "11.6G  3h",
+          "state": "running",
+          "containers": {
+            "running": 7,
+            "total": 7
+          },
+          "memory": 12455405158.4,
+          "memory_text": "11.6G",
+          "started_at": "2026-12-20T18:40:00Z",
+          "uptime_minutes": 180,
+          "uptime": "3h",
+          "working_dir": "/home/ewout/IdeaProjects/acme/billing-wt-perf-final/e2e/perf",
+          "config_files": [
+            "/home/ewout/IdeaProjects/acme/billing-wt-perf-final/e2e/perf/compose.yaml"
+          ],
+          "users": [
+            {
+              "id": "w16:p3",
+              "label": "perf-final",
+              "status": "live",
+              "live": true,
+              "session_id": "s-w16:p3",
+              "last_seen": "2026-12-20T18:45:00Z",
+              "agent_status": "working"
+            },
+            {
+              "id": "w12:p1",
+              "label": "billing-orchestrator",
+              "status": "gone",
+              "live": false,
+              "session_id": "s-w12:p1",
+              "last_seen": "2026-12-20T19:00:00Z"
+            }
+          ],
+          "focus": "w16:p3",
+          "actions": [
+            "focus",
+            "stop",
+            "down"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kept",
+      "title": "kept",
+      "count": 1,
+      "summary": "1  1.7G",
+      "folded": true,
+      "items": [
+        {
+          "id": "inventories-e2e",
+          "section": "kept",
+          "kind": "stack",
+          "status": "kept",
+          "text": "inventories-e2e",
+          "detail": "1.7G  9h40",
+          "state": "partial",
+          "containers": {
+            "running": 3,
+            "total": 13
+          },
+          "memory": 1825361100.8,
+          "memory_text": "1.7G",
+          "started_at": "2026-12-20T12:00:00Z",
+          "uptime_minutes": 580,
+          "uptime": "9h40",
+          "working_dir": "/home/ewout/IdeaProjects/acme/billing-dockerized/localdev/e2e-inventories",
+          "config_files": [
+            "/home/ewout/IdeaProjects/acme/billing-dockerized/localdev/e2e-inventories/compose.yaml"
+          ],
+          "users": [
+            {
+              "id": "w3:p1",
+              "label": "inventories",
+              "status": "gone",
+              "live": false,
+              "session_id": "s-w3:p1",
+              "last_seen": "2026-12-20T12:05:00Z"
+            }
+          ],
+          "actions": [
+            "stop",
+            "down"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unattributed",
+      "title": "unattributed",
+      "count": 1,
+      "summary": "1  311M",
+      "folded": true,
+      "items": [
+        {
+          "id": "atlas-parity",
+          "section": "unattributed",
+          "kind": "stack",
+          "status": "unattributed",
+          "text": "atlas-parity",
+          "detail": "311M  5d",
+          "state": "partial",
+          "containers": {
+            "running": 1,
+            "total": 7
+          },
+          "memory": 326107136,
+          "memory_text": "311M",
+          "started_at": "2026-12-15T10:37:00Z",
+          "uptime_minutes": 7863,
+          "uptime": "5d",
+          "working_dir": "/home/ewout/IdeaProjects/acme/billing-parity/e2e",
+          "config_files": [
+            "/home/ewout/IdeaProjects/acme/billing-parity/e2e/compose.yaml"
+          ],
+          "users": [],
+          "actions": [
+            "stop",
+            "down"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stopped",
+      "title": "stopped",
+      "count": 1,
+      "summary": "1",
+      "folded": true,
+      "items": [
+        {
+          "id": "customer",
+          "section": "stopped",
+          "kind": "stack",
+          "status": "stopped",
+          "text": "customer",
+          "detail": "14 stopped",
+          "state": "stopped",
+          "containers": {
+            "running": 0,
+            "total": 14
+          },
+          "memory": 0,
+          "memory_text": "",
+          "uptime": "",
+          "working_dir": "/home/ewout/IdeaProjects/acme/billing-wt-customer-repro/e2e",
+          "config_files": [
+            "/home/ewout/IdeaProjects/acme/billing-wt-customer-repro/e2e/compose.yaml"
+          ],
+          "users": [],
+          "actions": []
+        }
+      ]
+    }
+  ],
+  "herdr": "ok",
+  "errors": []
+}

@@ -1,0 +1,61 @@
+#!/bin/sh
+# bkt-pr-reviews: open the PR reviews view the way the host you're in does it (herdr-plugins/UI.md, Hosts).
+#   herdr TUI (HERDR_ENV=1)       toggle the side panel through the bkt-pr-reviews toggle action
+#   Herdr desktop app terminal    reuse or start an hc terminal named bkt-pr-reviews; prints its address
+#     (HC_TERMINAL_ID)            (the desktop app is no longer a target; kept until Ewout decides)
+#   anything else                 run the view right here
+#   bkt-pr-reviews --here         always run the view right here
+#   bkt-pr-reviews state --json   machine-readable state; also queue, queue-section, enter, open, artifact,
+#                                 cleanup, refresh, report, show, poll, status, check (cli.ts)
+# Every form but the CLI also starts the background poller if none runs.
+# Symlink it onto PATH: ln -s <repo>/herdr-plugins/bkt-pr-reviews/bin/bkt-pr-reviews ~/.local/bin/bkt-pr-reviews
+set -eu
+
+# the plugin dir, following symlinks to this script
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+plugin=$(cd "$(dirname "$self")/.." && pwd)
+view() { exec node "$plugin/panel.ts" "$@"; }
+
+case "${1:-}" in
+  state|queue|queue-section|enter|open|artifact|cleanup|refresh|report|show|poll|status|check)
+    exec node "$plugin/cli.ts" "$@" ;;
+  --here) shift; node "$plugin/poller.ts" --start >/dev/null 2>&1 || :; view "$@" ;;
+  -h|--help) sed -n '2,11p' "$self" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  ""|-*) ;; # the view, with its own options (--snapshot, --width ...)
+  *) echo "bkt-pr-reviews: unknown command $1 (--help lists them)" >&2; exit 2 ;;
+esac
+
+node "$plugin/poller.ts" --start >/dev/null 2>&1 || :
+
+if [ "${HERDR_ENV:-}" = 1 ] && [ -n "${HERDR_SOCKET_PATH:-}" ]; then
+  # falls through to the view here when the plugin isn't installed in this herdr
+  herdr plugin action invoke toggle --plugin "${BKT_PR_REVIEWS_PLUGIN_ID:-bkt-pr-reviews}" >/dev/null 2>&1 && exit 0
+  echo "bkt-pr-reviews: the herdr plugin isn't installed here; running the view in place" >&2
+  view "$@"
+fi
+
+if [ -n "${HC_TERMINAL_ID:-}" ] && command -v hc >/dev/null 2>&1; then
+  name=bkt-pr-reviews
+  # a live one: print where it is (the app shows it; `hc attach <address>` puts this terminal on it)
+  if hc ls --json | grep -q "\"name\":\"$name\""; then
+    hc get "$name" --json | sed -n 's/.*"address":"\([^"]*\)".*/\1/p' | head -n 1
+    exit 0
+  fi
+  # hc starts programs with the server's environment, not this shell's: pass on what the view needs
+  # (PATH so sessions find claude, bkt and git; HOME; the plugin's own overrides)
+  set -- HOME="$HOME" PATH="$PATH"
+  for v in BKT_PR_REVIEWS_STATE BKT_PR_REVIEWS_BKT XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME TZ; do
+    eval "[ -n \"\${$v:-}\" ] && set -- \"\$@\" $v=\"\${$v}\"" || :
+  done
+  # --no-notify: hc must not type notes about it into this terminal; --outlive-parent: closing this shell
+  # leaves the view open
+  hc run --bg --no-notify --outlive-parent --name "$name" --cwd "$plugin" --json -- \
+    env "$@" node "$plugin/panel.ts" | sed -n 's/.*"address":"\([^"]*\)".*/\1/p' | head -n 1
+  exit 0
+fi
+
+view "$@"

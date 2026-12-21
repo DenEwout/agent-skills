@@ -1,0 +1,32 @@
+# Journal panel: today's daily note of the workspace's scope in a right side panel, with an input box that
+# forwards to /journal. Spec: specs/auto-journal.md. Install pinned:
+#   herdr plugin install DenEwout/agent-skills/herdr-plugins/journal --ref <tag>
+# Checked against herdr v0.9.1's manifest parser and socket API, and validated with `herdr plugin link` on 0.9.1.
+
+id = "journal"
+name = "Journal"
+version = "0.4.0"
+min_herdr_version = "0.9.1"
+platforms = ["linux", "macos"]
+description = "Right side panel with today's daily note: confirm estimated time, fill gaps, check off todos, log through /journal."
+
+[[actions]]
+id = "toggle"
+title = "Journal: toggle the panel"
+# No panel in this tab: open it on the right edge (below another plugin's panel if one is open) and focus
+# its input. Open but not focused: focus it. Focused: close it and go back to the pane you came from.
+# Needs a `node` of 23.6 or newer on the herdr server's PATH (it runs TypeScript directly).
+command = ["node", "journal.ts", "--toggle"]
+
+[[panes]]
+id = "panel"
+title = "journal"
+placement = "split"
+command = ["node", "journal.ts"]
+
+# Keys are bound in the user's herdr config, not here:
+#   [[keys.command]]
+#   key = "prefix+j"
+#   type = "plugin_action"
+#   command = "journal.toggle"
+#   description = "journal panel"

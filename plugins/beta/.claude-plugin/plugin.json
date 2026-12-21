@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "beta",
+  "displayName": "Beta",
+  "version": "0.4.0",
+  "description": "Experimental, in-progress skills not yet promoted to core. Includes auto-journal: hooks that keep the daily log up to date from Claude sessions inside Herdr (TUI or desktop app).",
+  "author": {
+    "name": "Ewout Van Gossum",
+    "email": "ewout.vangossum@qmino.com"
+  },
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json"
+}

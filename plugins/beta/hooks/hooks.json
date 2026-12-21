@@ -1,0 +1,14 @@
+{
+  "description": "auto-journal: log prompt/stop activity of Claude sessions inside Herdr (TUI or desktop app) and start the journaler (specs/auto-journal.md)",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/activity.ts\" 2>/dev/null || true", "timeout": 10 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/activity.ts\" 2>/dev/null || true", "timeout": 10 }] }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/activity.ts\" 2>/dev/null || true", "timeout": 10 }] }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-marketplace.json",
+  "name": "denewout-skills",
+  "owner": {
+    "name": "Ewout Van Gossum",
+    "email": "ewout.vangossum@qmino.com"
+  },
+  "description": "Personal marketplace of Claude Code plugins and skills.",
+  "metadata": {
+    "pluginRoot": "./plugins"
+  },
+  "plugins": [
+    {
+      "name": "core",
+      "source": "./plugins/core",
+      "description": "Core personal skills."
+    },
+    {
+      "name": "beta",
+      "source": "./plugins/beta",
+      "description": "Experimental, in-progress skills not yet promoted to core."
+    },
+    {
+      "name": "herdr-tidy",
+      "source": "./plugins/herdr-tidy",
+      "description": "Hooks for Claude sessions in the herdr TUI: sessions name their pane, tab and workspace; compose stacks are attributed to sessions and orphans notified. Pairs with the herdr plugin herdr-plugins/stacks."
+    }
+  ]
+}

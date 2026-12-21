@@ -1,0 +1,17 @@
+{
+  "description": "herdr-tidy: first-prompt naming, compose stack attribution and the orphan check, for interactive sessions inside the herdr TUI (specs/herdr-tidy.md)",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/tidy.ts\" 2>/dev/null || true", "timeout": 10 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/stacks-record.ts\" 2>/dev/null || true", "timeout": 10 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/orphan-check.ts\" 2>/dev/null || true", "timeout": 10 }] }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/orphan-check.ts\" 2>/dev/null || true", "timeout": 10 }] }
+    ]
+  }
+}

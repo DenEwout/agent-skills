@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "herdr-tidy",
+  "displayName": "Herdr tidy",
+  "version": "0.1.0",
+  "description": "Hooks for Claude sessions inside the herdr TUI: name the session's pane, tab and workspace from its title, record which session starts or uses which compose stack, and notify when a stack's users are all gone (specs/herdr-tidy.md). The stacks panel is the herdr plugin herdr-plugins/stacks.",
+  "author": {
+    "name": "Ewout Van Gossum",
+    "email": "ewout.vangossum@qmino.com"
+  },
+  "license": "MIT",
+  "hooks": "./hooks/hooks.json"
+}

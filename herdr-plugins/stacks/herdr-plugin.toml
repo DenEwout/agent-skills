@@ -1,0 +1,31 @@
+# Stacks panel: compose stacks on this machine, who uses them, and the ones nobody uses anymore, in a right side
+# panel. Spec: specs/herdr-tidy.md. Install pinned:
+#   herdr plugin install DenEwout/agent-skills/herdr-plugins/stacks --ref <tag>
+# Commands call plain node: Node 26 is on the system PATH the herdr server uses (herdr-plugins/UI.md, Code).
+
+id = "stacks"
+name = "Stacks"
+version = "0.1.0"
+min_herdr_version = "0.9.1"
+platforms = ["linux"]
+description = "Right side panel with the compose stacks on this machine: memory, who uses them, orphans first; stop, down or keep."
+
+[[actions]]
+id = "toggle"
+title = "Stacks: toggle the panel"
+# No panel in this tab: open it on the right edge (below another plugin's panel if one is open) and focus it.
+# Open but not focused: focus it. Focused: close it and go back to the pane you came from.
+command = ["node", "stacks.ts", "--toggle"]
+
+[[panes]]
+id = "panel"
+title = "stacks"
+placement = "split"
+command = ["node", "stacks.ts"]
+
+# Keys are bound in the user's herdr config, not here:
+#   [[keys.command]]
+#   key = "prefix+d"
+#   type = "plugin_action"
+#   command = "stacks.toggle"
+#   description = "stacks panel"
