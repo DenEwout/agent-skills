@@ -86,8 +86,8 @@ test("keys: Enter starts or focuses, a opens the report, o the PR, x asks once",
   assert.match(key(s, "a").state.message!.text, /no report yet/);
   const ready = selectKey(s, "acme/billing-api#405");
   assert.deepEqual(key(ready, "a").effect, { type: "open", url: "https://claude.ai/artifacts/example", what: "report" });
-  assert.deepEqual(key(ready, "\r").effect, { type: "open", url: "https://claude.ai/artifacts/example", what: "report" }, "Enter on a ready review opens its report");
-  assert.deepEqual(key(ready, "e").effect, { type: "enter", key: "acme/billing-api#405" }, "e still goes to the session");
+  assert.deepEqual(key(ready, "\r").effect, { type: "enter", key: "acme/billing-api#405" }, "Enter goes to the session, also when the report is ready");
+  assert.deepEqual(key(ready, "e").effect, { type: "enter", key: "acme/billing-api#405" }, "e does the same");
   assert.deepEqual(key(ready, "o").effect, { type: "open", url: "https://bitbucket.org/acme/billing-api/pull-requests/405", what: "pr" });
   const ask = key(ready, "x");
   assert.equal(ask.effect, undefined);
@@ -264,7 +264,7 @@ test("help scrolls with j k and the arrows on a short screen; any other key clos
 
 test("footer: hints in the fixed order, ? keys kept when narrow; open shows an OSC 8 link", () => {
   const s = selectKey(base(), "acme/billing-api#405");
-  assert.equal(hints(s, rowsOf(s).filter(selectable)[s.sel]), "enter report  e session  s queue  S all  o open  x clean  space fold  r refresh  esc back  q close  ? keys");
+  assert.equal(hints(s, rowsOf(s).filter(selectable)[s.sel]), "enter session  s queue  S all  a report  o open  x clean  space fold  r refresh  esc back  q close  ? keys");
   assert.match(plain(s, 34).at(-1)!, /\? keys/);
   const f = render({ ...s, message: { text: "report: https://claude.ai/x", link: "https://claude.ai/x" } }, 42, 20);
   assert.match(f.lines.at(-1)!, /\x1b\]8;;https:\/\/claude\.ai\/x\x1b\\/);

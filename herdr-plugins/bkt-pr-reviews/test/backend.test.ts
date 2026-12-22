@@ -69,6 +69,17 @@ test("enter: starts now when there is no session; an hc session answers with the
   assert.equal((await backend.enter(ctx, d, "acme/nope#1")).ok, false);
 });
 
+test("enter: a finished review whose session was closed keeps its report", async () => {
+  const { ctx } = fresh();
+  const gone = { ...ctx, hostDeps: { ...ctx.hostDeps, run: async () => JSON.stringify({ state: "exited" }) } };
+  const key = "acme/billing-api#412", at = SAMPLE_NOW;
+  updateReview(ctx.P.reviews, key, () => ({ key, mode: "review", phase: "started", queuedAt: at, promptSent: true,
+    session: { host: "hc", name: "pr", cwd: "/w", address: "t4" }, report: { status: "ready", at, artifact: "https://claude.ai/artifacts/example" } }));
+  const r = await backend.enter(gone, await backend.load(gone), key);
+  assert.deepEqual([r.ok, r.message], [false, "session closed: a report, s review again"]);
+  assert.equal(readReview(ctx.P.reviews, key)!.report?.artifact, "https://claude.ai/artifacts/example");
+});
+
 test("state: a host that hangs doesn't hold up state; the session counts as unknown", async () => {
   const d0 = fresh();
   const ctx = { ...d0.ctx, hostDeps: { run: () => new Promise<string>(() => {}) } };

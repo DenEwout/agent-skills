@@ -89,8 +89,9 @@ Sessions start on the host of the view that queued them.
   120 columns a PR is laid out in columns: name, title and status on the first line; who, the review's outcome
   and the report's address on the second; the PR's Bitbucket address on the third. Narrower panes stack these.
   Both addresses are links (ctrl+click).
-- **Enter.** On a ready review it opens the report; on any other PR it focuses the review session or starts
-  one. `e` always goes to the session, `a` always opens the report.
+- **Enter.** Always goes to the PR's review session, or starts one if there is none. The report and the PR are
+  links in the row; `a` and `o` open them too. If a finished review's session was closed, Enter says so
+  instead of starting over, which would drop the report; `s` reviews again.
 - **Sessions.** `s` queues a review; the poller starts at most `max_parallel_reviews` at once: clone into
   `<clone_root>/<repo>` if missing, `git fetch`, a detached worktree in `<worktree_root>/<repo>-pr-<id>` (no
   local branch is created in the clone), then a session on the host (see the table above), started in
@@ -128,7 +129,7 @@ width = 42                          # panel width, 34 to 60 columns, or a share 
 
 | Key | Does |
 |---|---|
-| `Enter` | focus the PR's session; start one if there is none (doesn't wait for a free slot) |
+| `Enter`, `e` | focus the PR's session; start one if there is none (doesn't wait for a free slot) |
 | `s`, `S` | queue a review for this PR, for every PR in the section |
 | `a` | open the review report (claude.ai artifact) |
 | `o` | open the PR in Bitbucket |

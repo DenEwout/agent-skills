@@ -241,8 +241,8 @@ function bodyLines(rows: Row[], selRow: number, width: number, ic: Icons, spaced
   return out;
 }
 
-type HintKey = "primary" | "e" | "s" | "S" | "a" | "o" | "x" | "fold" | "r" | "back" | "close" | "help";
-const HINT_ORDER: HintKey[] = ["primary", "e", "s", "S", "a", "o", "x", "fold", "r", "back", "close", "help"];
+type HintKey = "primary" | "s" | "S" | "a" | "o" | "x" | "fold" | "r" | "back" | "close" | "help";
+const HINT_ORDER: HintKey[] = ["primary", "s", "S", "a", "o", "x", "fold", "r", "back", "close", "help"];
 export function hints(s: State, row?: Row): string {
   if (s.help) return "j k scroll  any other key: back";
   const h: Partial<Record<HintKey, string>> = {};
@@ -253,12 +253,10 @@ export function hints(s: State, row?: Row): string {
     const r = s.reviews[row.key!];
     const live = hasSession(r);
     const st = rowStatus(s, row.key!).status;
-    const report = st === "ready" && !!r?.report?.artifact;
-    h.primary = report ? `${E} report` : live ? `${E} session` : `${E} start`;
-    if (report && live) h.e = "e session";
+    h.primary = live ? `${E} session` : `${E} start`;
     if (st !== "queued" && st !== "running") h.s = "s queue";
     h.S = "S all";
-    if (r?.report?.artifact && !report) h.a = "a report";
+    if (r?.report?.artifact) h.a = "a report";
     h.o = "o open";
     if (r) h.x = "x clean";
   }
@@ -284,8 +282,7 @@ export const HELP: [string, string][] = [
   ["tab, shift+tab", "next, previous section"],
   ["g G", "first, last"],
   ["pageup pagedown", "scroll"],
-  ["enter", "open the report of a ready review; otherwise focus the PR's review session, start it if there is none; fold a section"],
-  ["e", "focus the PR's review session, start it if there is none"],
+  ["enter, e", "focus the PR's review session, start it if there is none; enter on a section folds it"],
   ["space", "fold the section you're in"],
   ["s", "queue a review of this PR"],
   ["S", "queue reviews for every PR in the section"],
@@ -569,12 +566,8 @@ export function handleKey(s: State, k: Key, cols = 42, rows = 40): { state: Stat
   if (k.name === "enter") {
     if (cur.kind === "section") return fold(cur.section!);
     if (cur.kind === "stale") return staleToggle();
-    if (cur.kind === "pr") {
-      // a finished review: the report is what I want next; e still goes to the session
-      const art = rowStatus(s, cur.key!).status === "ready" ? s.reviews[cur.key!]?.report?.artifact : undefined;
-      return art ? { state: s, effect: { type: "open", url: art, what: "report" } } : { state: s, effect: { type: "enter", key: cur.key! } };
-    }
-    return { state: s };
+    // always the session, also when the review is ready: the row has the report's address as a link
+    return cur.kind === "pr" ? { state: s, effect: { type: "enter", key: cur.key! } } : { state: s };
   }
   if (cur.kind !== "pr") {
     if ("saoxe".includes(ch) && ch) return say(s, "select a PR first");

@@ -6,7 +6,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { dataDirOf, fileOf, isDemo, keyOf, loadConfig, paths, parseKey } from "./config.ts";
 import type { Section } from "./derive.ts";
-import { type Data, hasSession, queueable, sectionQueue, snapshot, type StateJson } from "./model.ts";
+import { type Data, hasSession, queueable, rowStatus, sectionQueue, snapshot, type StateJson } from "./model.ts";
 import { readCache } from "./poll.ts";
 import { lockHolder, requestPoll, requestSchedule } from "./poller.ts";
 import { agentStates, cleanup as cleanupReview, focusSession, modeFor, queue as queueReview, readReviews, type SessionDeps } from "./reviews.ts";
@@ -85,6 +85,8 @@ export async function enter(ctx: Ctx, d: Data, key: string): Promise<Result> {
   if (f && "done" in f) return { ok: true, message: `focused ${short(key)}` };
   if (f && "attach" in f) return { ok: true, message: `attach: ${f.attach.join(" ")}`, attach: f.attach };
   if (f && "message" in f) return { ok: true, message: f.message, command: r?.session?.command };
+  // a finished review whose session was closed: a new session would drop its report, so that takes an explicit s
+  if (r?.phase === "started" && r.report?.artifact && !rowStatus(d, key).outdated) return { ok: false, message: "session closed: a report, s review again" };
   const at = r?.phase === "queued" || r?.phase === "starting" ? r.queuedAt : new Date(ctx.now()).toISOString();
   queueReview(ctx.P.reviews, key, r?.mode ?? modeFor(d.cache.prs[key], d.cache.me?.uuid), at, true, r?.host ?? ctx.host);
   ctx.schedule();
